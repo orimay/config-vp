@@ -1,0 +1,71 @@
+{
+  "name": "orimay-config-vp",
+  "version": "0.0.1",
+  "description": "Shared vite-plus configuration — opinionated defaults for linting, formatting, task running, staged checks, and VSCode setup. Optional Vue and pack layers with deep-merge overrides.",
+  "keywords": [
+    "config",
+    "eslint",
+    "formatter",
+    "linter",
+    "monorepo",
+    "oxfmt",
+    "oxlint",
+    "perfectionist",
+    "stylistic",
+    "typescript",
+    "vite-plus",
+    "vscode",
+    "vue"
+  ],
+  "homepage": "https://github.com/orimay/config-vp#readme",
+  "bugs": {
+    "url": "https://github.com/orimay/config-vp/issues"
+  },
+  "license": "MIT",
+  "author": "Dmitrii Baranov <dmitrii.a.baranov@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/orimay/config-vp.git"
+  },
+  "bin": {
+    "vp-bridge": "./bin/vp-bridge.mjs",
+    "vp-check": "./bin/vp-check.mjs",
+    "vp-setup-vscode": "./bin/vp-setup-vscode.mjs"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "tsconfig.base.json"
+  ],
+  "type": "module",
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "import": "./dist/index.mjs"
+    },
+    "./tsconfig": "./tsconfig.base.json",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "jsonc-parser": "^3.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "oxfmt": "^0.41.0",
+    "oxlint": "^1.56.0",
+    "typescript": "^5.9.3",
+    "vite-plus": "^0.1.12"
+  },
+  "peerDependencies": {
+    "@stylistic/eslint-plugin": "*",
+    "eslint-plugin-perfectionist": "*",
+    "oxfmt": "*",
+    "oxlint": "*",
+    "vite-plus": "*"
+  },
+  "packageManager": "pnpm@10.32.1"
+}

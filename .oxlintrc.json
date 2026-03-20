@@ -1,6 +1,18 @@
 {
-  "plugins": ["typescript", "unicorn", "oxc", "eslint", "import", "jsdoc", "node", "promise"],
-  "jsPlugins": ["@stylistic/eslint-plugin", "eslint-plugin-perfectionist"],
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "eslint",
+    "import",
+    "jsdoc",
+    "node",
+    "promise"
+  ],
+  "jsPlugins": [
+    "@stylistic/eslint-plugin",
+    "eslint-plugin-perfectionist"
+  ],
   "categories": {
     "correctness": "off"
   },
@@ -94,8 +106,14 @@
     "require-yield": "error",
     "use-isnan": "error",
     "valid-typeof": "error",
-    "@stylistic/array-bracket-spacing": ["error", "never"],
-    "@stylistic/arrow-parens": ["error", "as-needed"],
+    "@stylistic/array-bracket-spacing": [
+      "error",
+      "never"
+    ],
+    "@stylistic/arrow-parens": [
+      "error",
+      "as-needed"
+    ],
     "@stylistic/arrow-spacing": [
       "error",
       {
@@ -103,9 +121,18 @@
         "before": true
       }
     ],
-    "@stylistic/block-spacing": ["error", "always"],
-    "@stylistic/brace-style": ["error", "1tbs"],
-    "@stylistic/comma-dangle": ["error", "always-multiline"],
+    "@stylistic/block-spacing": [
+      "error",
+      "always"
+    ],
+    "@stylistic/brace-style": [
+      "error",
+      "1tbs"
+    ],
+    "@stylistic/comma-dangle": [
+      "error",
+      "always-multiline"
+    ],
     "@stylistic/comma-spacing": [
       "error",
       {
@@ -113,7 +140,10 @@
         "before": false
       }
     ],
-    "@stylistic/comma-style": ["error", "last"],
+    "@stylistic/comma-style": [
+      "error",
+      "last"
+    ],
     "@stylistic/computed-property-spacing": [
       "error",
       "never",
@@ -121,7 +151,10 @@
         "enforceForClassMembers": true
       }
     ],
-    "@stylistic/dot-location": ["error", "property"],
+    "@stylistic/dot-location": [
+      "error",
+      "property"
+    ],
     "@stylistic/eol-last": "error",
     "@stylistic/generator-star-spacing": [
       "error",
@@ -157,9 +190,15 @@
         "max": 1
       }
     ],
-    "@stylistic/multiline-ternary": ["error", "always-multiline"],
+    "@stylistic/multiline-ternary": [
+      "error",
+      "always-multiline"
+    ],
     "@stylistic/new-parens": "error",
-    "@stylistic/no-extra-parens": ["error", "functions"],
+    "@stylistic/no-extra-parens": [
+      "error",
+      "functions"
+    ],
     "@stylistic/no-floating-decimal": "error",
     "@stylistic/no-mixed-spaces-and-tabs": "error",
     "@stylistic/no-multi-spaces": "error",
@@ -174,7 +213,10 @@
     "@stylistic/no-tabs": "error",
     "@stylistic/no-trailing-spaces": "error",
     "@stylistic/no-whitespace-before-property": "error",
-    "@stylistic/object-curly-spacing": ["error", "always"],
+    "@stylistic/object-curly-spacing": [
+      "error",
+      "always"
+    ],
     "@stylistic/operator-linebreak": [
       "error",
       "after",
@@ -195,7 +237,10 @@
         "switches": "never"
       }
     ],
-    "@stylistic/quote-props": ["error", "consistent-as-needed"],
+    "@stylistic/quote-props": [
+      "error",
+      "consistent-as-needed"
+    ],
     "@stylistic/quotes": [
       "error",
       "single",
@@ -203,8 +248,14 @@
         "avoidEscape": true
       }
     ],
-    "@stylistic/rest-spread-spacing": ["error", "never"],
-    "@stylistic/semi": ["error", "always"],
+    "@stylistic/rest-spread-spacing": [
+      "error",
+      "never"
+    ],
+    "@stylistic/semi": [
+      "error",
+      "always"
+    ],
     "@stylistic/semi-spacing": [
       "error",
       {
@@ -212,7 +263,10 @@
         "before": false
       }
     ],
-    "@stylistic/space-before-blocks": ["error", "always"],
+    "@stylistic/space-before-blocks": [
+      "error",
+      "always"
+    ],
     "@stylistic/space-before-function-paren": [
       "error",
       {
@@ -221,7 +275,10 @@
         "named": "never"
       }
     ],
-    "@stylistic/space-in-parens": ["error", "never"],
+    "@stylistic/space-in-parens": [
+      "error",
+      "never"
+    ],
     "@stylistic/space-infix-ops": "error",
     "@stylistic/space-unary-ops": [
       "error",
@@ -236,18 +293,33 @@
       {
         "block": {
           "balanced": true,
-          "exceptions": ["*"],
-          "markers": ["!"]
+          "exceptions": [
+            "*"
+          ],
+          "markers": [
+            "!"
+          ]
         },
         "line": {
-          "exceptions": ["/", "#"],
-          "markers": ["/"]
+          "exceptions": [
+            "/",
+            "#"
+          ],
+          "markers": [
+            "/"
+          ]
         }
       }
     ],
     "@stylistic/template-curly-spacing": "error",
-    "@stylistic/template-tag-spacing": ["error", "never"],
-    "@stylistic/type-annotation-spacing": ["error", {}],
+    "@stylistic/template-tag-spacing": [
+      "error",
+      "never"
+    ],
+    "@stylistic/type-annotation-spacing": [
+      "error",
+      {}
+    ],
     "@stylistic/type-generic-spacing": "error",
     "@stylistic/type-named-tuple-spacing": "error",
     "@stylistic/wrap-iife": [
@@ -273,11 +345,20 @@
       }
     ],
     "@stylistic/jsx-curly-newline": "error",
-    "@stylistic/jsx-curly-spacing": ["error", "never"],
+    "@stylistic/jsx-curly-spacing": [
+      "error",
+      "never"
+    ],
     "@stylistic/jsx-equals-spacing": "error",
     "@stylistic/jsx-first-prop-new-line": "error",
-    "@stylistic/jsx-function-call-newline": ["error", "multiline"],
-    "@stylistic/jsx-indent-props": ["error", 2],
+    "@stylistic/jsx-function-call-newline": [
+      "error",
+      "multiline"
+    ],
+    "@stylistic/jsx-indent-props": [
+      "error",
+      2
+    ],
     "@stylistic/jsx-max-props-per-line": [
       "error",
       {
@@ -402,7 +483,10 @@
         "allowRegExp": false
       }
     ],
-    "@typescript-eslint/return-await": ["error", "error-handling-correctness-only"],
+    "@typescript-eslint/return-await": [
+      "error",
+      "error-handling-correctness-only"
+    ],
     "@typescript-eslint/triple-slash-reference": "error",
     "@typescript-eslint/unbound-method": [
       "error",
@@ -546,7 +630,12 @@
   },
   "overrides": [
     {
-      "files": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
+      "files": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mts",
+        "**/*.cts"
+      ],
       "rules": {
         "constructor-super": "off",
         "no-class-assign": "off",

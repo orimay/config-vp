@@ -1,13 +1,23 @@
 #!/usr/bin/env node
 
 import { execSync } from 'node:child_process';
-import { writeFileSync, existsSync, renameSync } from 'node:fs';
+import { existsSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const vue = process.argv.includes('--vue');
 
 // 1. Generate lint/fmt configs
+//    If VP_LINT is set (base64-encoded JSON from defineConfig), use it directly.
+//    Otherwise fall back to merging base exports (for projects not using defineConfig).
 const config = await import('orimay-config-vp');
-const lintConfig = vue ? config.mergeLintConfigs(config.lint, config.vueLint) : config.lint;
+let lintConfig;
+
+if (process.env.VP_LINT) {
+  lintConfig = JSON.parse(Buffer.from(process.env.VP_LINT, 'base64').toString());
+} else {
+  lintConfig = vue ? config.mergeLintConfigs(config.lint, config.vueLint) : config.lint;
+}
+
 writeFileSync('.oxlintrc.json', JSON.stringify(lintConfig, null, 2) + '\n');
 writeFileSync('.oxfmtrc.json', JSON.stringify(config.fmt, null, 2) + '\n');
 

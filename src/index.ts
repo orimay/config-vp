@@ -91,18 +91,33 @@ export function defineConfig(options: ConfigOptions = {}): UserConfig {
   const isVue =
     t === 'lib:vue' || t === 'lib:nuxt' || t === 'vue' || t === 'nuxt:spa' || t === 'nuxt:ssr';
   const isPack = t === 'lib' || t === 'lib:vue' || t === 'lib:nuxt' || !!options.overrides?.pack;
+
+  // Merge lint first so we can pass it to buildRunConfig for vp-check
+  const mergedLint = isVue
+    ? options.overrides?.lint
+      ? mergeLintConfigs(lint, vueLint, options.overrides.lint as OxlintConfig)
+      : mergeLintConfigs(lint, vueLint)
+    : options.overrides?.lint
+      ? mergeLintConfigs(lint, options.overrides.lint as OxlintConfig)
+      : lint;
+
+  const hasLintOverrides = !!options.overrides?.lint;
   const run = buildRunConfig({
     vue: isVue,
     pack: isPack,
     nuxt: t === 'nuxt:spa' ? 'spa' : t === 'nuxt:ssr' ? 'ssr' : undefined,
     vueApp: t === 'vue',
+    lintJson: hasLintOverrides ? JSON.stringify(mergedLint) : undefined,
   });
 
-  const base: UserConfig = { lint, fmt, staged, run, ...(isPack ? { pack } : {}) };
+  const base: UserConfig = { lint: mergedLint, fmt, staged, run, ...(isPack ? { pack } : {}) };
 
+  // Apply non-lint overrides
   const layers: Partial<UserConfig>[] = [];
-  if (isVue) layers.push({ lint: vueLint });
-  if (options.overrides) layers.push(options.overrides);
+  if (options.overrides) {
+    const { lint: _lintOverride, ...rest } = options.overrides;
+    if (Object.keys(rest).length > 0) layers.push(rest);
+  }
 
   return layers.length > 0 ? mergeLayers(base, ...layers) : base;
 }

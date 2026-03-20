@@ -9,11 +9,16 @@ interface RunOptions {
   pack?: boolean;
   nuxt?: 'spa' | 'ssr';
   vueApp?: boolean;
+  /** Pre-merged lint config (JSON). When provided, vp-check uses it instead of merging from scratch. */
+  lintJson?: string;
 }
 
 export function buildRunConfig(options: RunOptions = {}): NonNullable<UserConfig['run']> {
   const isRoot = existsSync('.vscode');
-  const checkCmd = options.vue ? 'vp-check --vue' : 'vp-check';
+  const lintEnv = options.lintJson
+    ? `VP_LINT=${Buffer.from(options.lintJson).toString('base64')} `
+    : '';
+  const checkCmd = `${lintEnv}${options.vue ? 'vp-check --vue' : 'vp-check'}`;
 
   const tasks: Record<string, { command: string; cache?: boolean }> = {
     'check:one': { command: checkCmd },

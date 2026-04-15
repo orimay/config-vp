@@ -1,6 +1,8 @@
-import type { FormatConfig } from 'oxfmt';
+import type { OxfmtConfig } from 'oxfmt';
+import { ignorePatterns } from './ignore';
 
 export const fmt = {
+  ignorePatterns,
   tabWidth: 2,
   useTabs: false,
   singleQuote: true,
@@ -41,9 +43,17 @@ export const fmt = {
     ignoreCase: false,
     newlinesBetween: false,
   },
-  embeddedLanguageFormatting: 'off',
+  embeddedLanguageFormatting: 'auto',
   insertFinalNewline: true,
   objectWrap: 'preserve',
   quoteProps: 'consistent',
   sortPackageJson: true,
-} satisfies FormatConfig;
+  overrides: [
+    {
+      files: ['*.md'],
+      options: {
+        proseWrap: 'never',
+      },
+    },
+  ],
+} satisfies OxfmtConfig;

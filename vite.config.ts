@@ -9,6 +9,6 @@ export default defineConfig(
         entry: ['src/index.ts'],
         dts: {},
       },
-    },
-  }),
+    } as Record<string, unknown>,
+  }) as never,
 );

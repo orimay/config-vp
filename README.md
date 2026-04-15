@@ -1,7 +1,8 @@
 # orimay-config-vp
 
 Shared [vite-plus](https://viteplus.dev) configuration — opinionated defaults for linting,
-formatting, task running, and staged checks. Optional Vue and pack layers with deep-merge overrides.
+formatting, task running, and staged checks. Project-type-driven Vue and pack layers with both
+replace-semantics (`overrides`) and additive (`extends`) customization.
 
 ## Install
 
@@ -18,14 +19,23 @@ import { defineConfig } from 'vite-plus';
 
 export default defineConfig(
   defineVpConfig({
-    vue: true, // Enable Vue lint rules (optional)
-    pack: true, // Include pack/tsdown config (optional)
-    overrides: {}, // Deep-merged on top (optional)
+    type: 'lib', // Project type — drives vue lint, pack, and tasks
+    overrides: {}, // Replace-semantics customizations (optional)
+    extends: {}, // Additive customizations — arrays concat (optional)
   }),
 );
 ```
 
-### Root package (no Vue, no pack)
+### Workspace root (recursive fan-out + setup-vscode)
+
+```ts
+export default defineConfig(defineVpConfig({ root: true }));
+```
+
+Set `root: true` to mark a package as the workspace root. This swaps `check`/`build` for recursive
+fan-out (`vp run check -r`, `vp run build -r`) and adds the `setup-vscode` task.
+
+### Plain shared config (no root, no type)
 
 ```ts
 export default defineConfig(defineVpConfig());
@@ -36,10 +46,9 @@ export default defineConfig(defineVpConfig());
 ```ts
 export default defineConfig(
   defineVpConfig({
-    pack: true,
+    type: 'lib',
     overrides: {
       pack: { entry: ['src/index.ts'], format: ['esm', 'cjs'] },
-      test: {},
     },
   }),
 );
@@ -50,11 +59,9 @@ export default defineConfig(
 ```ts
 export default defineConfig(
   defineVpConfig({
-    vue: true,
-    pack: true,
+    type: 'lib:vue',
     overrides: {
       pack: { entry: ['src/index.ts'] },
-      test: {},
     },
   }),
 );
@@ -65,45 +72,102 @@ export default defineConfig(
 ```ts
 import { defineConfig as defineVpConfig } from 'orimay-config-vp';
 
-const vpConfig = defineVpConfig({ vue: true });
+const vpConfig = defineVpConfig({ type: 'nuxt:spa' });
 export const vite = { ...vpConfig /* app-specific overrides */ };
+```
+
+### Extending arrays without replacing
+
+```ts
+// Add a lint ignore pattern without wiping the built-in ones
+export default defineConfig(
+  defineVpConfig({
+    type: 'lib',
+    extends: {
+      lint: { ignorePatterns: ['custom-generated/**'] },
+    },
+  }),
+);
+```
+
+### ignorePatterns shortcut (lint + fmt)
+
+Top-level `ignorePatterns` under `overrides` or `extends` applies to **both** lint and fmt:
+
+```ts
+// Replace default ignore patterns for both lint and fmt
+defineVpConfig({
+  type: 'lib',
+  overrides: { ignorePatterns: ['only-this/**'] },
+});
+
+// Add ignore patterns to both lint and fmt (keeps defaults)
+defineVpConfig({
+  type: 'lib',
+  extends: { ignorePatterns: ['generated/**', 'vendor/**'] },
+});
 ```
 
 ## Options
 
-| Option      | Type                  | Default | Description                                    |
-| ----------- | --------------------- | ------- | ---------------------------------------------- |
-| `vue`       | `boolean`             | `false` | Vue lint plugin and SFC/template rules         |
-| `pack`      | `boolean`             | `false` | tsdown config for library builds               |
-| `overrides` | `Partial<UserConfig>` | —       | Deep-merged last for project-specific settings |
+| Option      | Type                      | Default | Description                                                                  |
+| ----------- | ------------------------- | ------- | ---------------------------------------------------------------------------- |
+| `type`      | `ProjectType`             | —       | `'lib' \| 'lib:vue' \| 'lib:nuxt' \| 'vue' \| 'nuxt:spa' \| 'nuxt:ssr'`      |
+| `root`      | `boolean`                 | `false` | Mark as workspace root — swaps check/build for recursive fan-out             |
+| `overrides` | `DeepPartial<UserConfig>` | —       | Replace semantics — applied first, overwrites base values                    |
+| `extends`   | `DeepPartial<UserConfig>` | —       | Additive — arrays concatenate, objects deep-merge. Applied AFTER `overrides` |
+
+Both `overrides` and `extends` also accept a top-level `ignorePatterns: string[]` that forwards to
+both `lint` and `fmt`.
+
+### Merge order
+
+`base → overrides (replace) → extends (additive)`
+
+`extends` is always applied last so it's never silently lost by a replace in `overrides`.
 
 ### Merge strategy
 
-- `lint` — wrapped in `extends` (preserves base rules)
-- `fmt`, `staged`, `pack` — shallow-merged
-- `run` — merged with `tasks` combined
+- `lint` — chained through `mergeLintConfigs` (arrays concat, rules deep-merge) for both `overrides`
+  and `extends`
+- `fmt`, `staged`, `pack` — shallow-merged under `overrides`; recursively deep-merged under
+  `extends`
+- `run` — shallow-merged with `tasks` combined under `overrides`; recursively deep-merged under
+  `extends`
+- Arrays — replaced under `overrides`; concatenated under `extends`
 
 ## Built-in tasks
 
-| Task           | Command                                   | Purpose                                          |
-| -------------- | ----------------------------------------- | ------------------------------------------------ |
-| `check`        | `vp run check:one -r`                     | Recursive check across all workspace packages    |
-| `check:one`    | `vp-check [--vue]`                        | Per-package lint and format                      |
-| `pack`         | `vp run pack:one -r`                      | Recursive pack across all workspace packages     |
-| `pack:one`     | `vp pack` (silent skip if no pack config) | Per-package build                                |
-| `sync-fmt`     | generates `.oxfmtrc.json`                 | Sync IDE formatting config from package exports  |
-| `setup-vscode` | `vp-setup-vscode`                         | Configure VSCode with oxc and install extensions |
+Tasks are defined per-package and fanned out recursively at the workspace root.
 
-### How `check:one` works
+### Per-package tasks
 
-1. Generates `.oxlintrc.json` and `.oxfmtrc.json` from config-vp exports (merges Vue rules when
-   `vue: true`)
-2. Bridges `vite.config.ts` for Nuxt-only projects that lack one
-3. For Vue packages without Nuxt: runs `vue-tsc` to generate `.vue.d.ts` declarations
-4. Detects tsconfig: `.nuxt/tsconfig.app.json` for Nuxt, `.vue-types/tsconfig.lint.json` for
-   non-Nuxt Vue
-5. Runs `vp lint --fix` + `vp fmt` with the generated configs
-6. Cleans up all temp files
+| Task            | Command                               | When               |
+| --------------- | ------------------------------------- | ------------------ |
+| `check`         | `vp check --fix`                      | always             |
+| `test`          | `vp test --run`                       | always             |
+| `test:watch`    | `vp test`                             | always             |
+| `test:coverage` | `vp test --coverage`                  | always             |
+| `build`         | `vp pack`                             | `type: 'lib*'`     |
+| `build`         | `vite build`                          | `type: 'vue'`      |
+| `build`         | `nuxt generate`                       | `type: 'nuxt:spa'` |
+| `build`         | `nuxt build`                          | `type: 'nuxt:ssr'` |
+| `dev`           | `vp pack --watch`                     | `type: 'lib*'`     |
+| `dev`           | `vite dev`                            | `type: 'vue'`      |
+| `dev`           | `nuxt dev`                            | `type: 'nuxt:*'`   |
+| `release`       | check + test + pack + bumpp + publish | `type: 'lib*'`     |
+
+User-provided tasks via `overrides.run.tasks` or `extends.run.tasks` override the defaults.
+
+### Workspace-root tasks
+
+Enabled by `root: true`. Root tasks fan out across all packages.
+
+| Task           | Command           | Purpose                                          |
+| -------------- | ----------------- | ------------------------------------------------ |
+| `check`        | `vp run check -r` | Recursive check across all workspace packages    |
+| `build`        | `vp run build -r` | Recursive build across all workspace packages    |
+| `setup-vscode` | `vp-setup-vscode` | Configure VSCode with oxc and install extensions |
 
 ### How `setup-vscode` works
 
@@ -119,13 +183,15 @@ export const vite = { ...vpConfig /* app-specific overrides */ };
 | Export               | Description                                                                |
 | -------------------- | -------------------------------------------------------------------------- |
 | `defineConfig()`     | Main config builder                                                        |
-| `mergeLintConfigs()` | Merge multiple `OxlintConfig` objects                                      |
+| `mergeLintConfigs()` | Merge multiple `OxlintConfig` objects (arrays concat)                      |
 | `buildRunConfig()`   | Task runner config builder (used internally)                               |
+| `DeepPartial<T>`     | Recursive partial type used by `overrides` and `extends`                   |
+| `ProjectType`        | Union of supported project types for the `type` option                     |
 | `lint`               | Base oxlint config (TS, unicorn, import, jsdoc, promise)                   |
-| `vueLint`            | Vue-specific lint rules (opt-in via `vue: true`)                           |
+| `vueLint`            | Vue-specific lint rules (applied when `type` selects a Vue/Nuxt variant)   |
 | `fmt`                | Oxfmt config (single quotes, semis, trailing commas, Tailwind/import sort) |
 | `staged`             | Pre-commit staged checks (`vp check --fix` on JS/TS/Vue)                   |
-| `pack`               | tsdown/pack config (opt-in via `pack: true`)                               |
+| `pack`               | tsdown/pack config (applied when `type` is a `lib*` variant)               |
 | `ignorePatterns`     | Shared ignore globs (node_modules, dist, .nuxt, etc.)                      |
 
 ## tsconfig
@@ -140,10 +206,9 @@ Extends the shared base tsconfig:
 
 Installed to `node_modules/.bin/` when added as a dependency:
 
-| Binary            | Description                                          |
-| ----------------- | ---------------------------------------------------- |
-| `vp-check`        | Per-package lint + format (used by `check:one` task) |
-| `vp-setup-vscode` | Configure VSCode settings and install extensions     |
+| Binary            | Description                                      |
+| ----------------- | ------------------------------------------------ |
+| `vp-setup-vscode` | Configure VSCode settings and install extensions |
 
 ## Peer dependencies
 

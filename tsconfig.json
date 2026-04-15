@@ -4,5 +4,6 @@
     "types": ["node"],
     "noUnusedLocals": true
   },
-  "include": ["**/*.mts", "**/*.ts"]
+  "include": ["**/*.mts", "**/*.ts"],
+  "exclude": ["bin/**"]
 }

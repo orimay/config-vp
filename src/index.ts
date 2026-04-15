@@ -17,24 +17,56 @@ export { vueLint } from './vue-lint';
 
 export type ProjectType = 'lib' | 'lib:nuxt' | 'lib:vue' | 'nuxt:spa' | 'nuxt:ssr' | 'vue';
 
+export type DeepPartial<T> = T extends (...args: never[]) => unknown
+  ? T
+  : T extends (infer U)[]
+    ? DeepPartial<U>[]
+    : T extends object
+      ? { [K in keyof T]?: DeepPartial<T[K]> }
+      : T;
+
 export interface ConfigOptions {
   /** Project type — drives vue lint, pack inclusion, and dev/build/release tasks. */
   type?: ProjectType;
-  /** Deep-merged on top of everything else for project-specific customizations. */
-  overrides?: Partial<UserConfig>;
+  /** Workspace root marker — adds recursive check/build fan-out + setup-vscode task. */
+  root?: boolean;
+  /** Replace semantics: values replace defaults, objects shallow-merge at known keys. */
+  overrides?: DeepPartial<UserConfig> & { ignorePatterns?: string[] };
+  /** Additive semantics: arrays concatenate, objects deep-merge. Applied AFTER overrides. */
+  extends?: DeepPartial<UserConfig> & { ignorePatterns?: string[] };
 }
 
 const DEEP_MERGE_KEYS = new Set(['fmt', 'pack', 'staged']);
+
+function deepExtend(target: unknown, source: unknown): unknown {
+  if (source === undefined) return target;
+  if (Array.isArray(target) && Array.isArray(source)) {
+    return [...(target as unknown[]), ...(source as unknown[])];
+  }
+  if (
+    target !== null &&
+    typeof target === 'object' &&
+    !Array.isArray(target) &&
+    source !== null &&
+    typeof source === 'object' &&
+    !Array.isArray(source)
+  ) {
+    const result: Record<string, unknown> = { ...(target as Record<string, unknown>) };
+    for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
+      result[key] = key in result ? deepExtend(result[key], value) : value;
+    }
+    return result;
+  }
+  return source;
+}
 
 function mergeLayers(base: UserConfig, ...layers: Partial<UserConfig>[]): UserConfig {
   const result = { ...base };
 
   for (const layer of layers) {
-    // Special merge for lint (extends chain)
     if (layer.lint) {
-      result.lint = { extends: [result.lint as OxlintConfig], ...layer.lint };
+      result.lint = { extends: [result.lint!], ...layer.lint };
     }
-    // Special merge for run (deep-merge tasks)
     if (layer.run) {
       result.run = {
         ...result.run,
@@ -42,7 +74,6 @@ function mergeLayers(base: UserConfig, ...layers: Partial<UserConfig>[]): UserCo
         tasks: { ...result.run?.tasks, ...layer.run.tasks },
       };
     }
-    // Pass through all other keys — deep-merge known config-vp keys, override the rest
     for (const [key, value] of Object.entries(layer)) {
       if (key === 'lint' || key === 'run') continue;
       if (DEEP_MERGE_KEYS.has(key)) {
@@ -68,7 +99,10 @@ export function mergeLintConfigs(...configs: OxlintConfig[]): OxlintConfig {
     for (const [key, value] of Object.entries(config)) {
       const existing = (merged as Record<string, unknown>)[key];
       if (Array.isArray(existing) && Array.isArray(value)) {
-        (merged as Record<string, unknown>)[key] = [...existing, ...value];
+        (merged as Record<string, unknown>)[key] = [
+          ...(existing as unknown[]),
+          ...(value as unknown[]),
+        ];
       } else if (
         existing &&
         typeof existing === 'object' &&
@@ -90,34 +124,66 @@ export function defineConfig(options: ConfigOptions = {}): UserConfig {
   const t = options.type;
   const isVue =
     t === 'lib:vue' || t === 'lib:nuxt' || t === 'vue' || t === 'nuxt:spa' || t === 'nuxt:ssr';
-  const isPack = t === 'lib' || t === 'lib:vue' || t === 'lib:nuxt' || !!options.overrides?.pack;
+  const isLib = t === 'lib' || t === 'lib:vue' || t === 'lib:nuxt';
+  const isPack = isLib || !!options.overrides?.pack || !!options.extends?.pack;
 
-  // Merge lint first so we can pass it to buildRunConfig for vp-check
-  const mergedLint = isVue
-    ? options.overrides?.lint
-      ? mergeLintConfigs(lint, vueLint, options.overrides.lint as OxlintConfig)
-      : mergeLintConfigs(lint, vueLint)
-    : options.overrides?.lint
-      ? mergeLintConfigs(lint, options.overrides.lint as OxlintConfig)
-      : lint;
+  // Lint chain: base → vueLint? → overrides.lint? → extends.lint?
+  const lintLayers: OxlintConfig[] = [lint];
+  if (isVue) lintLayers.push(vueLint);
+  if (options.overrides?.lint) lintLayers.push(options.overrides.lint as OxlintConfig);
+  if (options.extends?.lint) lintLayers.push(options.extends.lint as OxlintConfig);
+  let mergedLint = mergeLintConfigs(...lintLayers);
 
-  const hasLintOverrides = !!options.overrides?.lint;
-  const run = buildRunConfig({
-    vue: isVue,
-    pack: isPack,
-    nuxt: t === 'nuxt:spa' ? 'spa' : t === 'nuxt:ssr' ? 'ssr' : undefined,
-    vueApp: t === 'vue',
-    lintJson: hasLintOverrides ? JSON.stringify(mergedLint) : undefined,
-  });
-
-  const base: UserConfig = { lint: mergedLint, fmt, staged, run, ...(isPack ? { pack } : {}) };
-
-  // Apply non-lint overrides
-  const layers: Partial<UserConfig>[] = [];
-  if (options.overrides) {
-    const { lint: _lintOverride, ...rest } = options.overrides;
-    if (Object.keys(rest).length > 0) layers.push(rest);
+  // ignorePatterns shortcut applies to both lint and fmt
+  if (options.overrides?.ignorePatterns) {
+    mergedLint = { ...mergedLint, ignorePatterns: options.overrides.ignorePatterns };
+  }
+  if (options.extends?.ignorePatterns) {
+    mergedLint = {
+      ...mergedLint,
+      ignorePatterns: [...(mergedLint.ignorePatterns ?? []), ...options.extends.ignorePatterns],
+    };
   }
 
-  return layers.length > 0 ? mergeLayers(base, ...layers) : base;
+  // Fmt: overrides.ignorePatterns replaces, extends.ignorePatterns concatenates
+  let mergedFmt = fmt as UserConfig['fmt'] & { ignorePatterns?: string[] };
+  if (options.overrides?.ignorePatterns) {
+    mergedFmt = { ...mergedFmt, ignorePatterns: options.overrides.ignorePatterns };
+  }
+  if (options.extends?.ignorePatterns) {
+    mergedFmt = {
+      ...mergedFmt,
+      ignorePatterns: [...(mergedFmt?.ignorePatterns ?? []), ...options.extends.ignorePatterns],
+    };
+  }
+
+  const run = buildRunConfig({
+    lib: isLib,
+    nuxt: t === 'nuxt:spa' ? 'spa' : t === 'nuxt:ssr' ? 'ssr' : undefined,
+    vueApp: t === 'vue',
+    root: options.root,
+  });
+
+  const base: UserConfig = {
+    lint: mergedLint,
+    fmt: mergedFmt,
+    staged,
+    run,
+    ...(isPack ? { pack } : {}),
+  };
+
+  // 1. Apply non-lint overrides (replace semantics)
+  let result = base;
+  if (options.overrides) {
+    const { lint: _l, ignorePatterns: _ip, ...rest } = options.overrides;
+    if (Object.keys(rest).length > 0) result = mergeLayers(result, rest as Partial<UserConfig>);
+  }
+
+  // 2. Apply non-lint extends on top (additive semantics)
+  if (options.extends) {
+    const { lint: _l, ignorePatterns: _ip, ...rest } = options.extends;
+    if (Object.keys(rest).length > 0) result = deepExtend(result, rest) as UserConfig;
+  }
+
+  return result;
 }

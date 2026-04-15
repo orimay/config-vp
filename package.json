@@ -28,8 +28,6 @@
     "url": "git+https://github.com/orimay/config-vp.git"
   },
   "bin": {
-    "vp-bridge": "./bin/vp-bridge.mjs",
-    "vp-check": "./bin/vp-check.mjs",
     "vp-setup-vscode": "./bin/vp-setup-vscode.mjs"
   },
   "files": [
@@ -55,17 +53,14 @@
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
-    "oxfmt": "^0.41.0",
-    "oxlint": "^1.56.0",
-    "typescript": "^5.9.3",
-    "vite-plus": "^0.1.12"
+    "oxfmt": "latest",
+    "oxlint": "latest",
+    "typescript": "^6.0.2",
+    "vite-plus": "latest"
   },
   "peerDependencies": {
     "@stylistic/eslint-plugin": "*",
-    "eslint-plugin-perfectionist": "*",
-    "oxfmt": "*",
-    "oxlint": "*",
-    "vite-plus": "*"
+    "eslint-plugin-perfectionist": "*"
   },
   "packageManager": "pnpm@10.32.1"
 }

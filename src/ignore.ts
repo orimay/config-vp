@@ -7,12 +7,10 @@ export const ignorePatterns = [
   '**/.output',
   '**/node_modules',
   '**/dist',
-  '**/.claude/skills',
-  '**/.claude/**/memory',
   '**/.vue-types',
-  '**/.oxlintrc.json',
   '**/.vp-tsconfig',
   '**/.vp-tmp-vite',
   '.env',
   'package-lock.json',
+  'pnpm-lock.yaml',
 ];

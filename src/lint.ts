@@ -11,7 +11,13 @@ export const lint = {
     builtin: true,
   },
   ignorePatterns,
-  options: {},
+  options: {
+    typeCheck: true,
+    typeAware: true,
+    reportUnusedDisableDirectives: 'deny',
+    denyWarnings: true,
+    maxWarnings: 0,
+  },
   rules: {
     'constructor-super': 'error',
     'for-direction': 'error',

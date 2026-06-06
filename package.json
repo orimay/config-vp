@@ -1,5 +1,5 @@
 {
-  "name": "orimay-config-vp",
+  "name": "config-vp",
   "version": "0.0.1",
   "description": "Shared vite-plus configuration — opinionated defaults for linting, formatting, task running, staged checks, and VSCode setup. Optional Vue and pack layers with deep-merge overrides.",
   "keywords": [
@@ -49,18 +49,16 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "jsonc-parser": "^3.3.1"
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "eslint-plugin-perfectionist": "^5.8.0",
+    "jsonc-parser": "^3.3.1",
+    "oxfmt": "^0.45.0",
+    "oxlint": "^1.60.0",
+    "vite-plus": "^0.1.18"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
-    "oxfmt": "latest",
-    "oxlint": "latest",
-    "typescript": "^6.0.2",
-    "vite-plus": "latest"
-  },
-  "peerDependencies": {
-    "@stylistic/eslint-plugin": "*",
-    "eslint-plugin-perfectionist": "*"
+    "typescript": "^6.0.2"
   },
   "packageManager": "pnpm@10.32.1"
 }

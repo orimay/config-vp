@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* eslint-disable typescript-eslint/no-unsafe-assignment, typescript-eslint/no-unsafe-argument, typescript-eslint/no-unsafe-member-access, typescript-eslint/no-unsafe-call */
 
-import { applyEdits, modify } from 'jsonc-parser';
+import { applyEdits, modify, parse } from 'jsonc-parser';
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -48,12 +48,7 @@ const extensionsPath = '.vscode/extensions.json';
 let extText = existsSync(extensionsPath)
   ? readFileSync(extensionsPath, 'utf8')
   : '{"recommendations":[]}';
-const extJson = JSON.parse(
-  extText
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/[^\n]*/g, '')
-    .replace(/,\s*([}\]])/g, '$1'),
-);
+const extJson = parse(extText);
 const recs = extJson.recommendations ?? [];
 if (!recs.includes(EXTENSION_ID)) {
   const edits = modify(extText, ['recommendations', recs.length], EXTENSION_ID, {

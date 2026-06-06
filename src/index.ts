@@ -25,15 +25,22 @@ export type DeepPartial<T> = T extends (...args: never[]) => unknown
       ? { [K in keyof T]?: DeepPartial<T[K]> }
       : T;
 
+type PackOverride = DeepPartial<NonNullable<UserConfig['pack']>> | false;
+
+type ConfigBag = Omit<DeepPartial<UserConfig>, 'pack'> & {
+  ignorePatterns?: string[];
+  pack?: PackOverride;
+};
+
 export interface ConfigOptions {
   /** Project type — drives vue lint, pack inclusion, and dev/build/release tasks. */
   type?: ProjectType;
   /** Workspace root marker — adds recursive check/build fan-out + setup-vscode task. */
   root?: boolean;
-  /** Replace semantics: values replace defaults, objects shallow-merge at known keys. */
-  overrides?: DeepPartial<UserConfig> & { ignorePatterns?: string[] };
-  /** Additive semantics: arrays concatenate, objects deep-merge. Applied AFTER overrides. */
-  extends?: DeepPartial<UserConfig> & { ignorePatterns?: string[] };
+  /** Replace semantics: values replace defaults, objects shallow-merge at known keys. Exception: lint is always additive (deep-merged). Pass `pack: false` to suppress pack inclusion. */
+  overrides?: ConfigBag;
+  /** Additive semantics: arrays concatenate, objects deep-merge. Applied AFTER overrides. Pass `pack: false` to suppress pack inclusion. */
+  extends?: ConfigBag;
 }
 
 const DEEP_MERGE_KEYS = new Set(['fmt', 'pack', 'staged']);
@@ -65,7 +72,14 @@ function mergeLayers(base: UserConfig, ...layers: Partial<UserConfig>[]): UserCo
 
   for (const layer of layers) {
     if (layer.lint) {
-      result.lint = { extends: [result.lint!], ...layer.lint };
+      const { extends: layerExtends, ...layerLintRest } = layer.lint as OxlintConfig;
+      const baseArr = result.lint ? [result.lint] : [];
+      const combined = layerExtends !== undefined
+        ? [...baseArr, ...(Array.isArray(layerExtends) ? layerExtends : [layerExtends])]
+        : baseArr;
+      result.lint = combined.length > 0
+        ? { extends: combined, ...layerLintRest }
+        : { ...layerLintRest };
     }
     if (layer.run) {
       result.run = {
@@ -78,8 +92,7 @@ function mergeLayers(base: UserConfig, ...layers: Partial<UserConfig>[]): UserCo
       if (key === 'lint' || key === 'run') continue;
       if (DEEP_MERGE_KEYS.has(key)) {
         (result as Record<string, unknown>)[key] = {
-          ...(((result as Record<string, unknown>)[key] as Record<string, unknown> | undefined) ??
-            {}),
+          ...((result as Record<string, unknown>)[key] as Record<string, unknown> | undefined),
           ...(value as Record<string, unknown>),
         };
       } else {
@@ -93,7 +106,7 @@ function mergeLayers(base: UserConfig, ...layers: Partial<UserConfig>[]): UserCo
 
 export function mergeLintConfigs(...configs: OxlintConfig[]): OxlintConfig {
   if (configs.length === 0) return {};
-  if (configs.length === 1) return configs[0];
+  if (configs.length === 1) return { ...configs[0] };
   return configs.reduce((acc, config) => {
     const merged = { ...acc };
     for (const [key, value] of Object.entries(config)) {
@@ -125,7 +138,11 @@ export function defineConfig(options: ConfigOptions = {}): UserConfig {
   const isVue =
     t === 'lib:vue' || t === 'lib:nuxt' || t === 'vue' || t === 'nuxt:spa' || t === 'nuxt:ssr';
   const isLib = t === 'lib' || t === 'lib:vue' || t === 'lib:nuxt';
-  const isPack = isLib || !!options.overrides?.pack || !!options.extends?.pack;
+  const overridesPack = options.overrides?.pack;
+  const extendsPack = options.extends?.pack;
+  const isPack = (isLib || !!overridesPack || !!extendsPack) &&
+    overridesPack !== false &&
+    extendsPack !== false;
 
   // Lint chain: base → vueLint? → overrides.lint? → extends.lint?
   const lintLayers: OxlintConfig[] = [lint];
@@ -169,20 +186,26 @@ export function defineConfig(options: ConfigOptions = {}): UserConfig {
     fmt: mergedFmt,
     staged,
     run,
-    ...(isPack ? { pack } : {}),
+    ...(isPack && { pack }),
   };
 
   // 1. Apply non-lint overrides (replace semantics)
   let result = base;
   if (options.overrides) {
-    const { lint: _l, ignorePatterns: _ip, ...rest } = options.overrides;
-    if (Object.keys(rest).length > 0) result = mergeLayers(result, rest as Partial<UserConfig>);
+    const { lint: _l, ignorePatterns: _ip, pack: _p, ...rest } = options.overrides;
+    const layer = overridesPack !== undefined && overridesPack !== false
+      ? { ...rest, pack: overridesPack } as Partial<UserConfig>
+      : rest as Partial<UserConfig>;
+    if (Object.keys(layer).length > 0) result = mergeLayers(result, layer);
   }
 
   // 2. Apply non-lint extends on top (additive semantics)
   if (options.extends) {
-    const { lint: _l, ignorePatterns: _ip, ...rest } = options.extends;
-    if (Object.keys(rest).length > 0) result = deepExtend(result, rest) as UserConfig;
+    const { lint: _l, ignorePatterns: _ip, pack: _p, ...rest } = options.extends;
+    const layer = extendsPack !== undefined && extendsPack !== false
+      ? { ...rest, pack: extendsPack }
+      : rest;
+    if (Object.keys(layer).length > 0) result = deepExtend(result, layer) as UserConfig;
   }
 
   return result;

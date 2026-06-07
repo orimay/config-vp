@@ -72,7 +72,7 @@ function mergeLintConfigs(...configs: OxlintConfig[]): OxlintConfig {
   });
 }
 
-export function defineConfig(options: ConfigOptions = {}): UserConfig {
+export function defineVitePlusConfig(options: ConfigOptions = {}): UserConfig {
   const t = options.type;
   const isVue =
     t === 'lib:vue' || t === 'lib:nuxt' || t === 'vue' || t === 'nuxt:spa' || t === 'nuxt:ssr';

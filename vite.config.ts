@@ -1,6 +1,6 @@
-import { defineConfig } from './src/index.ts';
+import { defineVitePlusConfig } from './src/index.ts';
 
-const config = defineConfig({
+const config = defineVitePlusConfig({
   type: 'lib',
   config: c => {
     c.pack = { ...c.pack, entry: ['src/index.ts'], dts: {} };
@@ -11,7 +11,9 @@ const config = defineConfig({
       'vp pack',
       '{ [ "$(jj log -r @ --no-graph --color never -T empty)" = "true" ] || jj new; }',
       'vpx bumpp',
+      'jj edit @-',
       'jj bookmark move main --to @',
+      'npm login',
       'pnpm publish --no-git-checks',
     ].join(' && ');
   },

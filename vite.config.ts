@@ -1,14 +1,12 @@
-import { defineConfig } from 'vite-plus';
-import { defineConfig as defineVpConfig } from './dist/index.mjs';
+import { defineConfig } from './src/index.ts';
 
-export default defineConfig(
-  defineVpConfig({
-    type: 'lib',
-    overrides: {
-      pack: {
-        entry: ['src/index.ts'],
-        dts: {},
-      },
-    } as Record<string, unknown>,
-  }) as never,
-);
+const config = defineConfig({
+  type: 'lib',
+  overrides: {
+    pack: {
+      entry: ['src/index.ts'],
+      dts: {},
+    },
+  },
+});
+export default config;

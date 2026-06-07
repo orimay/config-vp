@@ -10,7 +10,7 @@ One shared [vite-plus](https://viteplus.dev) config for all your packages. Pick 
 - **Pre-commit checks** — staged files are checked and auto-fixed.
 - **VSCode setup** — a one-command task to wire up the oxc extension at your workspace root.
 
-Everything is opinionated and works out of the box. You can still override or extend any piece (see [Customizing](#customizing)).
+Everything is opinionated and works out of the box. You can still customize any piece (see [Customizing](#customizing)).
 
 ## Prerequisites
 
@@ -81,6 +81,8 @@ Set `type` to match what you're building. It drives Vue lint rules, library pack
 
 ### Recipes
 
+Customize with the `config` hook — it receives the fully built config (see [Customizing](#customizing)).
+
 **Library** — dual ESM + CJS output:
 
 ```ts
@@ -88,11 +90,12 @@ import { defineConfig } from 'config-vp';
 
 const config = defineConfig({
   type: 'lib',
-  overrides: {
-    pack: {
+  config: c => {
+    c.pack = {
+      ...c.pack,
       entry: ['src/index.ts'],
       format: ['esm', 'cjs'],
-    },
+    };
   },
 });
 export default config;
@@ -105,11 +108,12 @@ import { defineConfig } from 'config-vp';
 
 const config = defineConfig({
   type: 'lib:vue',
-  overrides: {
-    pack: {
+  config: c => {
+    c.pack = {
+      ...c.pack,
       entry: ['src/index.ts'],
       format: ['esm', 'cjs'],
-    },
+    };
   },
 });
 export default config;
@@ -124,7 +128,7 @@ import { defineConfig } from 'config-vp';
 
 export const vite = defineConfig({
   type: 'nuxt:spa', // or 'nuxt:ssr'
-  overrides: {
+  config: c => {
     // any Vite/vite-plus options the app needs, e.g. plugins, define, test, …
   },
 }) as NuxtConfig['vite'];
@@ -138,7 +142,7 @@ import { vite } from './nuxt.config.vite';
 export default defineNuxtConfig({ vite });
 ```
 
-The `export const vite = …` form is itself a const export, so `vp` discovers any `run.tasks` you add through `overrides.run`.
+The `export const vite = …` form is itself a const export, so `vp` discovers any tasks you add in the `config` hook.
 
 **Plain package** — lint + format + tests only, no build/dev (e.g. a config or scripts-only package). Just call `defineConfig()` with no `type`:
 
@@ -172,6 +176,8 @@ Run any task with `vp run <task>`. Tasks are cached and run in dependency order 
 | `dev` | any `type` | see [Project types](#project-types) |
 | `release` | `lib*` types | `vp check --fix && vp test --run --passWithNoTests && vp pack && vpx bumpp && pnpm publish` |
 
+> All built-in tasks are emitted as objects, so the `config` hook can tweak one in place — e.g. `c.run.tasks.release.command = '…'`.
+
 **Workspace root only:**
 
 | Task           | Command           |
@@ -188,81 +194,114 @@ Run any task with `vp run <task>`. Tasks are cached and run in dependency order 
 
 ## Customizing
 
-Two knobs, same shape — they differ only in how they merge:
-
-- **`overrides`** — _replace_ semantics. Your values overwrite the defaults. Applied first.
-- **`extends`** — _additive_ semantics. Arrays concatenate, objects deep-merge. Applied last, so it's never clobbered by an override.
+There's one customization hook: **`config`**. It receives the fully built config — lint, fmt, staged, run tasks, and (for `lib*`) pack, all already populated — and you change whatever you want with plain JS. Mutate it in place, or return a new object (a returned value wins; otherwise the mutated argument is used). It's fully typed, so autocomplete shows you exactly what's there.
 
 ```ts
 const config = defineConfig({
   type: 'lib',
-  overrides: {
-    // Replace the pack entry point entirely
-    pack: {
+  config: c => {
+    c.pack = {
+      ...c.pack,
       entry: ['src/index.ts'],
       format: ['esm', 'cjs'],
-    },
-  },
-  extends: {
-    // Add to the lint config without losing built-ins
-    lint: {
-      rules: { 'no-console': 'error' },
-    },
+    }; // tweak packaging
+    c.lint.rules['no-console'] = 'error'; // add a lint rule (base rules stay)
+    c.run.tasks.release.command = 'my-release'; // change a built-in task
   },
 });
 export default config;
 ```
 
-> `lint` is **always** deep-merged (never fully replaced), even under `overrides` — so you can't accidentally wipe the base ruleset.
+Because you hold the real config, there are no merge semantics to learn — you decide what to keep (`{ ...c.pack, … }`) and what to replace (`c.pack = { … }`). To drop something, delete it: `delete c.pack` (skip packaging), `delete c.run.tasks.release`.
+
+### Mutate or return
+
+The hook works two ways — use whichever reads better:
+
+```ts
+// Mutate in place and return nothing — best for a few targeted tweaks:
+defineConfig({
+  type: 'lib',
+  config: c => {
+    c.pack = {
+      ...c.pack,
+      entry: ['src/index.ts'],
+    };
+  },
+});
+
+// Return a new object — best when you want to build the result explicitly:
+defineConfig({
+  type: 'lib',
+  config: c => ({
+    ...c,
+    pack: {
+      ...c.pack,
+      entry: ['src/index.ts'],
+    },
+  }),
+});
+```
+
+A returned value wins; if you return nothing, the mutated argument is used. Don't do both.
 
 ### Your existing Vite config goes here
 
-`overrides` and `extends` accept **any** vite-plus `UserConfig` field, not just config-vp's own keys. So a whole normal Vite config — `plugins`, `resolve`, `define`, `server`, `optimizeDeps`, `worker`, `test`, `build`, `run.tasks`, … — drops straight into `extends` (additive) or `overrides` (replacing). There's nothing config-vp-specific to learn: keep writing Vite config, just nest it.
+Anything in a normal Vite / vite-plus config — `plugins`, `resolve`, `define`, `server`, `optimizeDeps`, `worker`, `test`, `build`, extra `run.tasks`, … — is just a field you set in the hook. Nothing config-vp-specific to learn; keep writing Vite config.
 
 ```ts
 const config = defineConfig({
   type: 'nuxt:spa',
-  extends: {
-    plugins: [tailwindcss()],
-    define: { 'import.meta.env.VITE_RELEASE': JSON.stringify(release) },
-    optimizeDeps: { exclude: ['some-wasm-dep'] },
-    server: { fs: { allow: ['../..'] } },
-    test, // your vitest config
-    run: {
-      tasks: {
-        preview: { command: 'nuxt preview', cache: false },
-        deploy: { command: 'vpx tsx scripts/deploy.ts' },
+  config: c => {
+    c.plugins = [...tailwindcss()];
+    c.define = {
+      'import.meta.env.VITE_RELEASE': JSON.stringify(release),
+    };
+    c.optimizeDeps = { exclude: ['some-wasm-dep'] };
+    c.server = {
+      fs: {
+        allow: ['../..'],
       },
-    },
+    };
+    c.test = { exclude: ['e2e/**'] };
+    c.run.tasks.preview = {
+      command: 'nuxt preview',
+      cache: false,
+    };
+    c.run.tasks.deploy = { command: 'vpx tsx scripts/deploy.ts' };
   },
 });
 export default config;
 ```
 
-Your entire app-specific Vite setup lives in `extends`, on top of config-vp's `nuxt:spa` defaults.
-
 ### Ignore patterns (lint + format)
 
-A top-level `ignorePatterns` is forwarded to **both** the linter and the formatter:
+`ignorePatterns` sets the ignore globs for **both** the linter and the formatter. Pass an array to set the whole list, or a function to derive it from the built-in defaults:
 
 ```ts
 defineConfig({
   type: 'lib',
-  // Replace the built-in ignore list:
-  overrides: { ignorePatterns: ['only-this/**'] },
-  // …or add to it, keeping the defaults:
-  extends: { ignorePatterns: ['generated/**', 'vendor/**'] },
+  // add to the defaults:
+  ignorePatterns: defaults => [...defaults, 'generated/**', 'vendor/**'],
+});
+
+defineConfig({
+  type: 'lib',
+  // …or set the list outright:
+  ignorePatterns: ['only-this/**'],
 });
 ```
 
 ### Disable packaging
 
-A `lib*` type includes packaging by default. Turn it off with `pack: false`:
+A `lib*` type includes packaging by default. To skip it, delete `pack` in the hook:
 
 ```ts
 defineConfig({
   type: 'lib',
-  overrides: { pack: false },
+  config: c => {
+    delete c.pack;
+  },
 });
 ```
 
@@ -271,25 +310,12 @@ defineConfig({
 | Option | Type | Description |
 | --- | --- | --- |
 | `type` | `ProjectType` | `'lib' \| 'lib:vue' \| 'lib:nuxt' \| 'vue' \| 'nuxt:spa' \| 'nuxt:ssr'`. Omit for shared/root packages. |
-| `overrides` | object | Replace-semantics customizations. Accepts `ignorePatterns` and `pack: false`. |
-| `extends` | object | Additive customizations, applied after `overrides`. Same shape. |
-
-### Merge reference
-
-Order: `base → overrides (replace) → extends (additive)`.
-
-| Key             | Under `overrides`                     | Under `extends`      |
-| --------------- | ------------------------------------- | -------------------- |
-| `lint`          | arrays concat, rules deep-merge       | same                 |
-| `fmt`           | shallow-merge                         | recursive deep-merge |
-| `pack`          | shallow-merge (or `false` to disable) | recursive deep-merge |
-| `staged`        | shallow-merge                         | recursive deep-merge |
-| `run`           | shallow-merge, tasks combined         | recursive deep-merge |
-| arrays (others) | replace                               | concatenate          |
+| `ignorePatterns` | `string[] \| (defaults: string[]) => string[]` | Ignore globs for lint **and** fmt. Array sets the list; function derives it from the defaults. |
+| `config` | `(config) => config \| void` | Customization hook — receives the fully built config to mutate in place and/or return. |
 
 ## Default ignore patterns
 
-The base list applied to both linting and formatting (override or extend it via the [ignore-patterns shortcut](#ignore-patterns-lint--format)):
+The base list applied to both linting and formatting (override or extend it via [`ignorePatterns`](#ignore-patterns-lint--format)):
 
 ```
 *.log*               **/.output          **/.vp-tsconfig
@@ -301,7 +327,7 @@ The base list applied to both linting and formatting (override or extend it via 
 
 ## API
 
-The package exports a single function, `defineConfig`, along with its `ProjectType` and `ConfigOptions` types for annotation.
+The package exports a single function, `defineConfig`, plus the types `ConfigOptions` (its argument), `ProjectType`, and `ResolvedConfig` (the value passed to the `config` hook).
 
 ## Troubleshooting
 

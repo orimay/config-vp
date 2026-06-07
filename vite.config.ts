@@ -11,8 +11,7 @@ const config = defineVitePlusConfig({
       'vp pack',
       '{ [ "$(jj log -r @ --no-graph --color never -T empty)" = "true" ] || jj new; }',
       'vpx bumpp',
-      'jj edit @-',
-      'jj bookmark move main --to @',
+      'jj bookmark move main --to @-',
       'npm login',
       'pnpm publish --no-git-checks',
     ].join(' && ');

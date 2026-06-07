@@ -38,6 +38,19 @@ function callerPackageDir(): string | undefined {
   return undefined;
 }
 
+/** Script names in the calling package's package.json — these override our generated tasks. */
+function packageScriptNames(): Set<string> {
+  const dir = callerPackageDir() ?? process.cwd();
+  try {
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+      scripts?: Record<string, unknown>;
+    };
+    return new Set(Object.keys(pkg.scripts ?? {}));
+  } catch {
+    return new Set();
+  }
+}
+
 /** True when the calling config's package is the workspace root (or a standalone project). */
 function isProjectRoot(): boolean {
   const dir = callerPackageDir() ?? process.cwd();
@@ -86,5 +99,11 @@ export function buildRunConfig(options: RunOptions = {}): NonNullable<UserConfig
     tasks['setup:vscode'] = { command: 'vp-setup-vscode', cache: false };
   }
 
-  return { tasks };
+  // A package.json script of the same name wins — don't emit a conflicting task.
+  const scripts = packageScriptNames();
+  const tasksWithoutConflicts = Object.fromEntries(
+    Object.entries(tasks).filter(([name]) => !scripts.has(name)),
+  );
+
+  return { tasks: tasksWithoutConflicts };
 }

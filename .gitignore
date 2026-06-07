@@ -3,3 +3,4 @@ node_modules/
 dist/
 .oxlintrc.json
 .oxfmtrc.json
+*.tsbuildinfo

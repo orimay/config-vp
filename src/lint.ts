@@ -1,9 +1,25 @@
 import type { OxlintConfig } from 'oxlint';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { ignorePatterns } from './ignore';
 
-export const lint = {
+const require = createRequire(import.meta.url);
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
+
+function resolvePlugin(packageName: string) {
+  try {
+    return require.resolve(packageName, { paths: [__dirname] });
+  } catch {
+    return packageName;
+  }
+}
+
+export const lint: OxlintConfig = {
   plugins: ['typescript', 'unicorn', 'oxc', 'eslint', 'import', 'jsdoc', 'node', 'promise'],
-  jsPlugins: ['@stylistic/eslint-plugin', 'eslint-plugin-perfectionist'],
+  jsPlugins: [
+    resolvePlugin('@stylistic/eslint-plugin'),
+    resolvePlugin('eslint-plugin-perfectionist'),
+  ],
   categories: {
     correctness: 'off',
   },

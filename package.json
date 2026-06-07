@@ -1,6 +1,6 @@
 {
   "name": "config-vp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Shared vite-plus configuration — opinionated defaults for linting, formatting, task running, staged checks, and VSCode setup. Optional Vue and pack layers with deep-merge overrides.",
   "keywords": [
     "config",

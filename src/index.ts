@@ -7,17 +7,9 @@ import { buildRunConfig } from './run';
 import { staged } from './staged';
 import { vueLint } from './vue-lint';
 
-export { fmt } from './fmt';
-export { ignorePatterns } from './ignore';
-export { lint } from './lint';
-export { pack } from './pack';
-export { buildRunConfig } from './run';
-export { staged } from './staged';
-export { vueLint } from './vue-lint';
-
 export type ProjectType = 'lib' | 'lib:nuxt' | 'lib:vue' | 'nuxt:spa' | 'nuxt:ssr' | 'vue';
 
-export type DeepPartial<T> = T extends (...args: never[]) => unknown
+type DeepPartial<T> = T extends (...args: never[]) => unknown
   ? T
   : T extends (infer U)[]
     ? DeepPartial<U>[]
@@ -25,22 +17,13 @@ export type DeepPartial<T> = T extends (...args: never[]) => unknown
       ? { [K in keyof T]?: DeepPartial<T[K]> }
       : T;
 
-type PackOverride = DeepPartial<NonNullable<UserConfig['pack']>> | false;
-
-type ConfigBag = Omit<DeepPartial<UserConfig>, 'pack'> & {
-  ignorePatterns?: string[];
-  pack?: PackOverride;
-};
-
 export interface ConfigOptions {
   /** Project type — drives vue lint, pack inclusion, and dev/build/release tasks. */
   type?: ProjectType;
-  /** Workspace root marker — adds recursive check/build fan-out + setup-vscode task. */
-  root?: boolean;
   /** Replace semantics: values replace defaults, objects shallow-merge at known keys. Exception: lint is always additive (deep-merged). Pass `pack: false` to suppress pack inclusion. */
-  overrides?: ConfigBag;
+  overrides?: DeepPartial<UserConfig> & { ignorePatterns?: string[]; pack?: unknown };
   /** Additive semantics: arrays concatenate, objects deep-merge. Applied AFTER overrides. Pass `pack: false` to suppress pack inclusion. */
-  extends?: ConfigBag;
+  extends?: DeepPartial<UserConfig> & { ignorePatterns?: string[]; pack?: unknown };
 }
 
 const DEEP_MERGE_KEYS = new Set(['fmt', 'pack', 'staged']);
@@ -74,12 +57,12 @@ function mergeLayers(base: UserConfig, ...layers: Partial<UserConfig>[]): UserCo
     if (layer.lint) {
       const { extends: layerExtends, ...layerLintRest } = layer.lint as OxlintConfig;
       const baseArr = result.lint ? [result.lint] : [];
-      const combined = layerExtends !== undefined
-        ? [...baseArr, ...(Array.isArray(layerExtends) ? layerExtends : [layerExtends])]
-        : baseArr;
-      result.lint = combined.length > 0
-        ? { extends: combined, ...layerLintRest }
-        : { ...layerLintRest };
+      const combined =
+        layerExtends !== undefined
+          ? [...baseArr, ...(Array.isArray(layerExtends) ? layerExtends : [layerExtends])]
+          : baseArr;
+      result.lint =
+        combined.length > 0 ? { extends: combined, ...layerLintRest } : { ...layerLintRest };
     }
     if (layer.run) {
       result.run = {
@@ -104,7 +87,7 @@ function mergeLayers(base: UserConfig, ...layers: Partial<UserConfig>[]): UserCo
   return result;
 }
 
-export function mergeLintConfigs(...configs: OxlintConfig[]): OxlintConfig {
+function mergeLintConfigs(...configs: OxlintConfig[]): OxlintConfig {
   if (configs.length === 0) return {};
   if (configs.length === 1) return { ...configs[0] };
   return configs.reduce((acc, config) => {
@@ -138,11 +121,10 @@ export function defineConfig(options: ConfigOptions = {}): UserConfig {
   const isVue =
     t === 'lib:vue' || t === 'lib:nuxt' || t === 'vue' || t === 'nuxt:spa' || t === 'nuxt:ssr';
   const isLib = t === 'lib' || t === 'lib:vue' || t === 'lib:nuxt';
-  const overridesPack = options.overrides?.pack;
-  const extendsPack = options.extends?.pack;
-  const isPack = (isLib || !!overridesPack || !!extendsPack) &&
-    overridesPack !== false &&
-    extendsPack !== false;
+  const overridesPack = options.overrides?.pack as unknown;
+  const extendsPack = options.extends?.pack as unknown;
+  const isPack =
+    (isLib || !!overridesPack || !!extendsPack) && overridesPack !== false && extendsPack !== false;
 
   // Lint chain: base → vueLint? → overrides.lint? → extends.lint?
   const lintLayers: OxlintConfig[] = [lint];
@@ -178,7 +160,6 @@ export function defineConfig(options: ConfigOptions = {}): UserConfig {
     lib: isLib,
     nuxt: t === 'nuxt:spa' ? 'spa' : t === 'nuxt:ssr' ? 'ssr' : undefined,
     vueApp: t === 'vue',
-    root: options.root,
   });
 
   const base: UserConfig = {
@@ -193,18 +174,18 @@ export function defineConfig(options: ConfigOptions = {}): UserConfig {
   let result = base;
   if (options.overrides) {
     const { lint: _l, ignorePatterns: _ip, pack: _p, ...rest } = options.overrides;
-    const layer = overridesPack !== undefined && overridesPack !== false
-      ? { ...rest, pack: overridesPack } as Partial<UserConfig>
-      : rest as Partial<UserConfig>;
+    const layer =
+      overridesPack !== undefined && overridesPack !== false
+        ? ({ ...rest, pack: overridesPack } as Partial<UserConfig>)
+        : (rest as Partial<UserConfig>);
     if (Object.keys(layer).length > 0) result = mergeLayers(result, layer);
   }
 
   // 2. Apply non-lint extends on top (additive semantics)
   if (options.extends) {
     const { lint: _l, ignorePatterns: _ip, pack: _p, ...rest } = options.extends;
-    const layer = extendsPack !== undefined && extendsPack !== false
-      ? { ...rest, pack: extendsPack }
-      : rest;
+    const layer =
+      extendsPack !== undefined && extendsPack !== false ? { ...rest, pack: extendsPack } : rest;
     if (Object.keys(layer).length > 0) result = deepExtend(result, layer) as UserConfig;
   }
 

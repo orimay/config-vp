@@ -1,221 +1,330 @@
-# orimay-config-vp
+# config-vp
 
-Shared [vite-plus](https://viteplus.dev) configuration — opinionated defaults for linting,
-formatting, task running, and staged checks. Project-type-driven Vue and pack layers with both
-replace-semantics (`overrides`) and additive (`extends`) customization.
+One shared [vite-plus](https://viteplus.dev) config for all your packages. Pick a project type and get linting, formatting, testing, building, and ready-to-run tasks — with zero boilerplate per package.
 
-## Install
+## What you get
+
+- **Linting** — a strict [oxlint](https://oxc.rs) ruleset (TypeScript, unicorn, import, jsdoc, promise) with stylistic and import-sorting rules.
+- **Formatting** — an [oxfmt](https://oxc.rs) profile (single quotes, semicolons, trailing commas, Tailwind class sorting, import sorting).
+- **Tasks** — `check`, `test`, `build`, `dev`, `release`, and more, tailored to your project type and runnable with `vp run <task>`.
+- **Pre-commit checks** — staged files are checked and auto-fixed.
+- **VSCode setup** — a one-command task to wire up the oxc extension at your workspace root.
+
+Everything is opinionated and works out of the box. You can still override or extend any piece (see [Customizing](#customizing)).
+
+## Prerequisites
+
+This package is driven by [vite-plus](https://viteplus.dev) — the `vp` CLI that runs your whole dev lifecycle (install, dev server, lint, format, test, build). Install it once, globally:
+
+**Linux / macOS**
 
 ```sh
-pnpm add -D orimay-config-vp vite-plus oxlint oxfmt
+curl -fsSL https://vite.plus | bash
 ```
 
-## Usage
+**Windows**
 
-```ts
-// vite.config.ts
-import { defineConfig as defineVpConfig } from 'orimay-config-vp';
-import { defineConfig } from 'vite-plus';
-
-export default defineConfig(
-  defineVpConfig({
-    type: 'lib', // Project type — drives vue lint, pack, and tasks
-    overrides: {}, // Replace-semantics customizations (optional)
-    extends: {}, // Additive customizations — arrays concat (optional)
-  }),
-);
+```powershell
+irm https://viteplus.dev/install.ps1 | iex
 ```
 
-### Workspace root (recursive fan-out + setup-vscode)
+Check it's available:
 
-```ts
-export default defineConfig(defineVpConfig({ root: true }));
+```sh
+vp --version
 ```
 
-Set `root: true` to mark a package as the workspace root. This swaps `check`/`build` for recursive
-fan-out (`vp run check -r`, `vp run build -r`) and adds the `setup-vscode` task.
+## Quick start
 
-### Plain shared config (no root, no type)
+**1. Add the config to your package:**
 
-```ts
-export default defineConfig(defineVpConfig());
+```sh
+vp add -D config-vp
 ```
 
-### Library package
+This also pulls in everything the config needs (`oxlint`, `oxfmt`, and the lint plugins). If a compatible `vite-plus` is already in your workspace, that one is reused.
+
+**2. Create `vite.config.ts`:**
 
 ```ts
-export default defineConfig(
-  defineVpConfig({
-    type: 'lib',
-    overrides: {
-      pack: { entry: ['src/index.ts'], format: ['esm', 'cjs'] },
-    },
-  }),
-);
+import { defineConfig } from 'config-vp';
+
+const config = defineConfig({ type: 'lib' });
+export default config;
 ```
 
-### Vue library
+> **Important:** Assign to a `const` and export it — don't write `export default defineConfig(...)` inline. `vp` reads your default export statically to discover tasks; a direct call hides them and `vp run` reports "Task not found". See [Troubleshooting](#troubleshooting).
 
-```ts
-export default defineConfig(
-  defineVpConfig({
-    type: 'lib:vue',
-    overrides: {
-      pack: { entry: ['src/index.ts'] },
-    },
-  }),
-);
+**3. Run something:**
+
+```sh
+vp run check     # lint + format, with autofix
+vp run test      # run tests
+vp run build     # build (vp pack / vite build / nuxt build, per type)
 ```
 
-### Nuxt app (in `nuxt.config.vite.ts`)
+That's it. Pick the `type` that matches your package below for the right build/dev tasks.
+
+## Project types
+
+Set `type` to match what you're building. It drives Vue lint rules, library packaging, and the `build`/`dev`/`release` tasks.
+
+| `type`          | For                                  | `build`         | `dev`             |
+| --------------- | ------------------------------------ | --------------- | ----------------- |
+| `lib`           | A TypeScript library                 | `vp pack`       | `vp pack --watch` |
+| `lib:vue`       | A Vue component library              | `vp pack`       | `vp pack --watch` |
+| `lib:nuxt`      | A Nuxt-targeted library              | `vp pack`       | `vp pack --watch` |
+| `vue`           | A Vue (Vite) application             | `vite build`    | `vite dev`        |
+| `nuxt:spa`      | A Nuxt app, statically generated     | `nuxt generate` | `nuxt dev`        |
+| `nuxt:ssr`      | A Nuxt app, server-side rendered     | `nuxt build`    | `nuxt dev`        |
+| no `type` field | Shared root / non-buildable packages | _none_          | _none_            |
+
+### Recipes
+
+**Library** — dual ESM + CJS output:
 
 ```ts
-import { defineConfig as defineVpConfig } from 'orimay-config-vp';
+import { defineConfig } from 'config-vp';
 
-const vpConfig = defineVpConfig({ type: 'nuxt:spa' });
-export const vite = { ...vpConfig /* app-specific overrides */ };
-```
-
-### Extending arrays without replacing
-
-```ts
-// Add a lint ignore pattern without wiping the built-in ones
-export default defineConfig(
-  defineVpConfig({
-    type: 'lib',
-    extends: {
-      lint: { ignorePatterns: ['custom-generated/**'] },
-    },
-  }),
-);
-```
-
-### ignorePatterns shortcut (lint + fmt)
-
-Top-level `ignorePatterns` under `overrides` or `extends` applies to **both** lint and fmt:
-
-```ts
-// Replace default ignore patterns for both lint and fmt
-defineVpConfig({
+const config = defineConfig({
   type: 'lib',
-  overrides: { ignorePatterns: ['only-this/**'] },
+  overrides: {
+    pack: {
+      entry: ['src/index.ts'],
+      format: ['esm', 'cjs'],
+    },
+  },
 });
+export default config;
+```
 
-// Add ignore patterns to both lint and fmt (keeps defaults)
-defineVpConfig({
+**Vue library** — same, with `type: 'lib:vue'` for SFC/template lint rules.
+
+```ts
+import { defineConfig } from 'config-vp';
+
+const config = defineConfig({
+  type: 'lib:vue',
+  overrides: {
+    pack: {
+      entry: ['src/index.ts'],
+      format: ['esm', 'cjs'],
+    },
+  },
+});
+export default config;
+```
+
+**Nuxt app.** Nuxt doesn't read `vite.config.ts` — its Vite settings live under the `vite` key of `nuxt.config.ts`. Build the config in a small `nuxt.config.vite.ts` and wire it in:
+
+```ts
+// nuxt.config.vite.ts
+import type { NuxtConfig } from 'nuxt/schema';
+import { defineConfig } from 'config-vp';
+
+export const vite = defineConfig({
+  type: 'nuxt:spa', // or 'nuxt:ssr'
+  overrides: {
+    // any Vite/vite-plus options the app needs, e.g. plugins, define, test, …
+  },
+}) as NuxtConfig['vite'];
+```
+
+```ts
+// nuxt.config.ts
+import { defineNuxtConfig } from 'nuxt/config';
+import { vite } from './nuxt.config.vite';
+
+export default defineNuxtConfig({ vite });
+```
+
+The `export const vite = …` form is itself a const export, so `vp` discovers any `run.tasks` you add through `overrides.run`.
+
+**Plain package** — lint + format + tests only, no build/dev (e.g. a config or scripts-only package). Just call `defineConfig()` with no `type`:
+
+```ts
+import { defineConfig } from 'config-vp';
+
+const config = defineConfig();
+export default config;
+```
+
+## Tasks
+
+Run any task with `vp run <task>`. Tasks are cached and run in dependency order across your workspace.
+
+**Always available:**
+
+| Task            | Command                                | Purpose                          |
+| --------------- | -------------------------------------- | -------------------------------- |
+| `check`         | `vp check --fix`                       | Lint + format, with autofix      |
+| `test`          | `vp test --run --passWithNoTests`      | Run the test suite once          |
+| `test:watch`    | `vp test --passWithNoTests`            | Run tests in watch mode          |
+| `test:coverage` | `vp test --coverage --passWithNoTests` | Run tests with a coverage report |
+
+> `--passWithNoTests` means a package with no test files passes instead of failing — so `test`/`release` don't break in packages that don't have tests yet.
+
+**Added by `type`:**
+
+| Task | When | Command |
+| --- | --- | --- |
+| `build` | any `type` | see [Project types](#project-types) |
+| `dev` | any `type` | see [Project types](#project-types) |
+| `release` | `lib*` types | `vp check --fix && vp test --run --passWithNoTests && vp pack && vpx bumpp && pnpm publish` |
+
+**Workspace root only:**
+
+| Task           | Command           |
+| -------------- | ----------------- |
+| `setup:vscode` | `vp-setup-vscode` |
+
+`setup:vscode` is added automatically to **workspace roots** (any package with a `pnpm-workspace.yaml` or a `workspaces` field, plus standalone projects). Nested sub-workspaces each get their own. It:
+
+1. Merges oxc settings into `.vscode/settings.json` (preserving your comments).
+2. Adds the `VoidZero.vite-plus-extension-pack` recommendation to `.vscode/extensions.json`.
+3. Installs the extension via the `code` CLI if available.
+
+> For a whole-workspace lint/format, use the built-in `vp check`. To build every package, use `vp run -r build`.
+
+## Customizing
+
+Two knobs, same shape — they differ only in how they merge:
+
+- **`overrides`** — _replace_ semantics. Your values overwrite the defaults. Applied first.
+- **`extends`** — _additive_ semantics. Arrays concatenate, objects deep-merge. Applied last, so it's never clobbered by an override.
+
+```ts
+const config = defineConfig({
   type: 'lib',
+  overrides: {
+    // Replace the pack entry point entirely
+    pack: {
+      entry: ['src/index.ts'],
+      format: ['esm', 'cjs'],
+    },
+  },
+  extends: {
+    // Add to the lint config without losing built-ins
+    lint: {
+      rules: { 'no-console': 'error' },
+    },
+  },
+});
+export default config;
+```
+
+> `lint` is **always** deep-merged (never fully replaced), even under `overrides` — so you can't accidentally wipe the base ruleset.
+
+### Your existing Vite config goes here
+
+`overrides` and `extends` accept **any** vite-plus `UserConfig` field, not just config-vp's own keys. So a whole normal Vite config — `plugins`, `resolve`, `define`, `server`, `optimizeDeps`, `worker`, `test`, `build`, `run.tasks`, … — drops straight into `extends` (additive) or `overrides` (replacing). There's nothing config-vp-specific to learn: keep writing Vite config, just nest it.
+
+```ts
+const config = defineConfig({
+  type: 'nuxt:spa',
+  extends: {
+    plugins: [tailwindcss()],
+    define: { 'import.meta.env.VITE_RELEASE': JSON.stringify(release) },
+    optimizeDeps: { exclude: ['some-wasm-dep'] },
+    server: { fs: { allow: ['../..'] } },
+    test, // your vitest config
+    run: {
+      tasks: {
+        preview: { command: 'nuxt preview', cache: false },
+        deploy: { command: 'vpx tsx scripts/deploy.ts' },
+      },
+    },
+  },
+});
+export default config;
+```
+
+Your entire app-specific Vite setup lives in `extends`, on top of config-vp's `nuxt:spa` defaults.
+
+### Ignore patterns (lint + format)
+
+A top-level `ignorePatterns` is forwarded to **both** the linter and the formatter:
+
+```ts
+defineConfig({
+  type: 'lib',
+  // Replace the built-in ignore list:
+  overrides: { ignorePatterns: ['only-this/**'] },
+  // …or add to it, keeping the defaults:
   extends: { ignorePatterns: ['generated/**', 'vendor/**'] },
+});
+```
+
+### Disable packaging
+
+A `lib*` type includes packaging by default. Turn it off with `pack: false`:
+
+```ts
+defineConfig({
+  type: 'lib',
+  overrides: { pack: false },
 });
 ```
 
 ## Options
 
-| Option      | Type                      | Default | Description                                                                  |
-| ----------- | ------------------------- | ------- | ---------------------------------------------------------------------------- |
-| `type`      | `ProjectType`             | —       | `'lib' \| 'lib:vue' \| 'lib:nuxt' \| 'vue' \| 'nuxt:spa' \| 'nuxt:ssr'`      |
-| `root`      | `boolean`                 | `false` | Mark as workspace root — swaps check/build for recursive fan-out             |
-| `overrides` | `DeepPartial<UserConfig>` | —       | Replace semantics — applied first, overwrites base values                    |
-| `extends`   | `DeepPartial<UserConfig>` | —       | Additive — arrays concatenate, objects deep-merge. Applied AFTER `overrides` |
+| Option | Type | Description |
+| --- | --- | --- |
+| `type` | `ProjectType` | `'lib' \| 'lib:vue' \| 'lib:nuxt' \| 'vue' \| 'nuxt:spa' \| 'nuxt:ssr'`. Omit for shared/root packages. |
+| `overrides` | object | Replace-semantics customizations. Accepts `ignorePatterns` and `pack: false`. |
+| `extends` | object | Additive customizations, applied after `overrides`. Same shape. |
 
-Both `overrides` and `extends` also accept a top-level `ignorePatterns: string[]` that forwards to
-both `lint` and `fmt`.
+### Merge reference
 
-### Merge order
+Order: `base → overrides (replace) → extends (additive)`.
 
-`base → overrides (replace) → extends (additive)`
+| Key             | Under `overrides`                     | Under `extends`      |
+| --------------- | ------------------------------------- | -------------------- |
+| `lint`          | arrays concat, rules deep-merge       | same                 |
+| `fmt`           | shallow-merge                         | recursive deep-merge |
+| `pack`          | shallow-merge (or `false` to disable) | recursive deep-merge |
+| `staged`        | shallow-merge                         | recursive deep-merge |
+| `run`           | shallow-merge, tasks combined         | recursive deep-merge |
+| arrays (others) | replace                               | concatenate          |
 
-`extends` is always applied last so it's never silently lost by a replace in `overrides`.
+## Default ignore patterns
 
-### Merge strategy
+The base list applied to both linting and formatting (override or extend it via the [ignore-patterns shortcut](#ignore-patterns-lint--format)):
 
-- `lint` — chained through `mergeLintConfigs` (arrays concat, rules deep-merge) for both `overrides`
-  and `extends`
-- `fmt`, `staged`, `pack` — shallow-merged under `overrides`; recursively deep-merged under
-  `extends`
-- `run` — shallow-merged with `tasks` combined under `overrides`; recursively deep-merged under
-  `extends`
-- Arrays — replaced under `overrides`; concatenated under `extends`
-
-## Built-in tasks
-
-Tasks are defined per-package and fanned out recursively at the workspace root.
-
-### Per-package tasks
-
-| Task            | Command                               | When               |
-| --------------- | ------------------------------------- | ------------------ |
-| `check`         | `vp check --fix`                      | always             |
-| `test`          | `vp test --run`                       | always             |
-| `test:watch`    | `vp test`                             | always             |
-| `test:coverage` | `vp test --coverage`                  | always             |
-| `build`         | `vp pack`                             | `type: 'lib*'`     |
-| `build`         | `vite build`                          | `type: 'vue'`      |
-| `build`         | `nuxt generate`                       | `type: 'nuxt:spa'` |
-| `build`         | `nuxt build`                          | `type: 'nuxt:ssr'` |
-| `dev`           | `vp pack --watch`                     | `type: 'lib*'`     |
-| `dev`           | `vite dev`                            | `type: 'vue'`      |
-| `dev`           | `nuxt dev`                            | `type: 'nuxt:*'`   |
-| `release`       | check + test + pack + bumpp + publish | `type: 'lib*'`     |
-
-User-provided tasks via `overrides.run.tasks` or `extends.run.tasks` override the defaults.
-
-### Workspace-root tasks
-
-Enabled by `root: true`. Root tasks fan out across all packages.
-
-| Task           | Command           | Purpose                                          |
-| -------------- | ----------------- | ------------------------------------------------ |
-| `check`        | `vp run check -r` | Recursive check across all workspace packages    |
-| `build`        | `vp run build -r` | Recursive build across all workspace packages    |
-| `setup-vscode` | `vp-setup-vscode` | Configure VSCode with oxc and install extensions |
-
-### How `setup-vscode` works
-
-1. Merges oxc settings into `.vscode/settings.json` (preserves existing comments and formatting)
-   - `editor.defaultFormatter`: `oxc.oxc-vscode`
-   - `editor.formatOnSave`, `editor.formatOnSaveMode`, `editor.codeActionsOnSave`
-   - `oxc.enable`, `oxc.typeAware`
-2. Adds `VoidZero.vite-plus-extension-pack` to `.vscode/extensions.json` recommendations
-3. Installs the extension via `code` CLI (if available)
-
-## Exports
-
-| Export               | Description                                                                |
-| -------------------- | -------------------------------------------------------------------------- |
-| `defineConfig()`     | Main config builder                                                        |
-| `mergeLintConfigs()` | Merge multiple `OxlintConfig` objects (arrays concat)                      |
-| `buildRunConfig()`   | Task runner config builder (used internally)                               |
-| `DeepPartial<T>`     | Recursive partial type used by `overrides` and `extends`                   |
-| `ProjectType`        | Union of supported project types for the `type` option                     |
-| `lint`               | Base oxlint config (TS, unicorn, import, jsdoc, promise)                   |
-| `vueLint`            | Vue-specific lint rules (applied when `type` selects a Vue/Nuxt variant)   |
-| `fmt`                | Oxfmt config (single quotes, semis, trailing commas, Tailwind/import sort) |
-| `staged`             | Pre-commit staged checks (`vp check --fix` on JS/TS/Vue)                   |
-| `pack`               | tsdown/pack config (applied when `type` is a `lib*` variant)               |
-| `ignorePatterns`     | Shared ignore globs (node_modules, dist, .nuxt, etc.)                      |
-
-## tsconfig
-
-Extends the shared base tsconfig:
-
-```json
-{ "extends": "orimay-config-vp/tsconfig" }
+```
+*.log*               **/.output          **/.vp-tsconfig
+**/.nuxt-storybook    **/node_modules     **/.vp-tmp-vite
+**/.nuxt              **/dist             .env
+**/.nitro            **/.vue-types        package-lock.json
+**/.cache                                 pnpm-lock.yaml
 ```
 
-## CLI binaries
+## API
 
-Installed to `node_modules/.bin/` when added as a dependency:
+The package exports a single function, `defineConfig`, along with its `ProjectType` and `ConfigOptions` types for annotation.
 
-| Binary            | Description                                      |
-| ----------------- | ------------------------------------------------ |
-| `vp-setup-vscode` | Configure VSCode settings and install extensions |
+## Troubleshooting
 
-## Peer dependencies
+### `vp run <task>` says "Task not found" (but `vp pack` works)
 
-- `vite-plus`
-- `oxlint`
-- `@stylistic/eslint-plugin`
-- `eslint-plugin-perfectionist`
+Your config almost certainly uses an inline default export. `vp` discovers tasks by statically reading the default export, and a direct call expression hides them. Use the `const` form:
+
+```ts
+// ❌ tasks are invisible to `vp run`
+export default defineConfig({ type: 'lib' });
+
+// ✅ assign, then export
+const config = defineConfig({ type: 'lib' });
+export default config;
+```
+
+### Tasks show up duplicated or ambiguous across the workspace
+
+Every workspace package needs a unique `name` in its `package.json`. An unnamed package (commonly the repo root) registers its tasks without a namespace, colliding with others. Give the root a name, e.g. `"name": "my-workspace-root"`.
+
+### `vp` crashes with `Cannot convert undefined or null to object`
+
+The globally-installed `vp` and your workspace's `vite-plus` are different versions. Match the workspace `vite-plus` (in `package.json` and any `pnpm.overrides`) to `vp --version`, then run `vp install`.
 
 ## License
 

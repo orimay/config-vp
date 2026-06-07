@@ -1,11 +1,26 @@
 #!/usr/bin/env node
-/* eslint-disable typescript-eslint/no-unsafe-assignment, typescript-eslint/no-unsafe-argument, typescript-eslint/no-unsafe-member-access, typescript-eslint/no-unsafe-call */
+/* eslint-disable typescript-eslint/no-unsafe-assignment, typescript-eslint/no-unsafe-argument, typescript-eslint/no-unsafe-member-access, typescript-eslint/no-unsafe-call, typescript-eslint/no-unsafe-return */
 
 import { applyEdits, modify, parse } from 'jsonc-parser';
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 const EXTENSION_ID = 'VoidZero.vite-plus-extension-pack';
+
+/** Walk up from cwd until a directory containing .vscode/ is found, or return cwd. */
+function findVscodeRoot() {
+  let dir = process.cwd();
+  while (true) {
+    if (existsSync(join(dir, '.vscode'))) break;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return dir;
+}
+
+const vscodeDir = join(findVscodeRoot(), '.vscode');
 
 const OXC_SETTINGS = {
   'editor.defaultFormatter': 'oxc.oxc-vscode',
@@ -31,7 +46,7 @@ function mergeJsonc(filePath, entries) {
 }
 
 // 1. Ensure .vscode dir exists
-if (!existsSync('.vscode')) mkdirSync('.vscode');
+if (!existsSync(vscodeDir)) mkdirSync(vscodeDir);
 
 // 2. Update .vscode/settings.json with oxc settings
 const settingsEntries = Object.entries(OXC_SETTINGS).flatMap(([key, value]) => {
@@ -40,11 +55,11 @@ const settingsEntries = Object.entries(OXC_SETTINGS).flatMap(([key, value]) => {
   }
   return [[[key], value]];
 });
-mergeJsonc('.vscode/settings.json', settingsEntries);
+mergeJsonc(join(vscodeDir, 'settings.json'), settingsEntries);
 console.log('VSCode settings updated with oxc configuration.');
 
 // 3. Add extension to .vscode/extensions.json recommendations
-const extensionsPath = '.vscode/extensions.json';
+const extensionsPath = join(vscodeDir, 'extensions.json');
 let extText = existsSync(extensionsPath)
   ? readFileSync(extensionsPath, 'utf8')
   : '{"recommendations":[]}';

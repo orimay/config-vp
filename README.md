@@ -83,21 +83,12 @@ Set `type` to match what you're building. It drives Vue lint rules, library pack
 
 Customize with the `config` hook — it receives the fully built config (see [Customizing](#customizing)).
 
-**Library** — dual ESM + CJS output:
+**Plain package** — lint + format + tests only, no build/dev (e.g. a config or scripts-only package). Just call `defineVitePlusConfig()` with no `type`:
 
 ```ts
 import { defineVitePlusConfig } from 'config-vp';
 
-const config = defineVitePlusConfig({
-  type: 'lib',
-  config: c => {
-    c.pack = {
-      ...c.pack,
-      entry: ['src/index.ts'],
-      format: ['esm', 'cjs'],
-    };
-  },
-});
+const config = defineVitePlusConfig();
 export default config;
 ```
 
@@ -118,24 +109,6 @@ const config = defineVitePlusConfig({
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
   }),
-});
-export default config;
-```
-
-**Vue library** — same, with `type: 'lib:vue'` for SFC/template lint rules.
-
-```ts
-import { defineVitePlusConfig } from 'config-vp';
-
-const config = defineVitePlusConfig({
-  type: 'lib:vue',
-  config: c => {
-    c.pack = {
-      ...c.pack,
-      entry: ['src/index.ts'],
-      format: ['esm', 'cjs'],
-    };
-  },
 });
 export default config;
 ```
@@ -165,12 +138,39 @@ export default defineNuxtConfig({ vite });
 
 The `export const vite = …` form is itself a const export, so `vp` discovers any tasks you add in the `config` hook.
 
-**Plain package** — lint + format + tests only, no build/dev (e.g. a config or scripts-only package). Just call `defineVitePlusConfig()` with no `type`:
+**Library** — dual ESM + CJS output:
 
 ```ts
 import { defineVitePlusConfig } from 'config-vp';
 
-const config = defineVitePlusConfig();
+const config = defineVitePlusConfig({
+  type: 'lib',
+  config: c => {
+    c.pack = {
+      ...c.pack,
+      entry: ['src/index.ts'],
+      format: ['esm', 'cjs'],
+    };
+  },
+});
+export default config;
+```
+
+**Vue library** — same, with `type: 'lib:vue'` for SFC/template lint rules.
+
+```ts
+import { defineVitePlusConfig } from 'config-vp';
+
+const config = defineVitePlusConfig({
+  type: 'lib:vue',
+  config: c => {
+    c.pack = {
+      ...c.pack,
+      entry: ['src/index.ts'],
+      format: ['esm', 'cjs'],
+    };
+  },
+});
 export default config;
 ```
 

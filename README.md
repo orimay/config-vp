@@ -6,7 +6,7 @@ One shared [vite-plus](https://viteplus.dev) config for all your packages. Pick 
 
 - **Linting** — a strict [oxlint](https://oxc.rs) ruleset (TypeScript, unicorn, import, jsdoc, promise) with stylistic and import-sorting rules.
 - **Formatting** — an [oxfmt](https://oxc.rs) profile (single quotes, semicolons, trailing commas, Tailwind class sorting, import sorting).
-- **Tasks** — `check`, `test`, `build`, `dev`, `release`, and more, tailored to your project type and runnable with `vp run <task>`.
+- **Tasks** — `check`, `test`, `build`, `dev`, `release`, and more, tailored to your project type and runnable with `vpr <task>` (short for `vp run`).
 - **Pre-commit checks** — staged files are checked and auto-fixed.
 - **VSCode setup** — a one-command task to wire up the oxc extension at your workspace root.
 
@@ -14,7 +14,11 @@ Everything is opinionated and works out of the box. You can still customize any 
 
 ## Prerequisites
 
-This package is driven by [vite-plus](https://viteplus.dev) — the `vp` CLI that runs your whole dev lifecycle (install, dev server, lint, format, test, build). Install it once, globally:
+config-vp is driven by [vite-plus](https://npmx.dev/package/vite-plus) — the `vp` CLI that runs your whole dev lifecycle (install, dev server, lint, format, test, build).
+
+**Already have `vp`?** Jump to [Quick start](#quick-start).
+
+**Don't have it yet?** Install it once, globally:
 
 **Linux / macOS**
 
@@ -28,7 +32,7 @@ curl -fsSL https://vite.plus | bash
 irm https://viteplus.dev/install.ps1 | iex
 ```
 
-Check it's available:
+Then check it's available:
 
 ```sh
 vp --version
@@ -39,60 +43,61 @@ vp --version
 **1. Add the config to your package:**
 
 ```sh
-vp add -D config-vp
+vp i -D config-vp
 ```
 
 This also pulls in everything the config needs (`oxlint`, `oxfmt`, and the lint plugins). If a compatible `vite-plus` is already in your workspace, that one is reused.
 
 **2. Create `vite.config.ts`:**
 
-```ts
-import { defineVitePlusConfig } from 'config-vp';
+> **Important:** Assign to a `const` and export it — don't write `export default defineVitePlusConfig(...)` inline. `vp` reads your default export statically to discover tasks; a direct call hides them and `vpr` reports "Task not found". See [Troubleshooting](#troubleshooting).
 
-const config = defineVitePlusConfig({ type: 'lib' });
-export default config;
-```
+Expand the pattern that matches your package (every pattern uses the fully-typed `config` hook; see [Customizing](#customizing)):
 
-> **Important:** Assign to a `const` and export it — don't write `export default defineVitePlusConfig(...)` inline. `vp` reads your default export statically to discover tasks; a direct call hides them and `vp run` reports "Task not found". See [Troubleshooting](#troubleshooting).
-
-**3. Run something:**
-
-```sh
-vp run check     # lint + format, with autofix
-vp run test      # run tests
-vp run build     # build (vp pack / vite build / nuxt build, per type)
-```
-
-That's it. Pick the `type` that matches your package below for the right build/dev tasks.
-
-## Project types
-
-Set `type` to match what you're building. It drives Vue lint rules, library packaging, and the `build`/`dev`/`release` tasks.
-
-| `type`          | For                                  | `build`         | `dev`             |
-| --------------- | ------------------------------------ | --------------- | ----------------- |
-| `lib`           | A TypeScript library                 | `vp pack`       | `vp pack --watch` |
-| `lib:vue`       | A Vue component library              | `vp pack`       | `vp pack --watch` |
-| `lib:nuxt`      | A Nuxt-targeted library              | `vp pack`       | `vp pack --watch` |
-| `vue`           | A Vue (Vite) application             | `vite build`    | `vite dev`        |
-| `nuxt:spa`      | A Nuxt app, statically generated     | `nuxt generate` | `nuxt dev`        |
-| `nuxt:ssr`      | A Nuxt app, server-side rendered     | `nuxt build`    | `nuxt dev`        |
-| no `type` field | Shared root / non-buildable packages | _none_          | _none_            |
-
-### Recipes
-
-Customize with the `config` hook — it receives the fully built config (see [Customizing](#customizing)).
-
-**Plain package** — lint + format + tests only, no build/dev (e.g. a config or scripts-only package). Just call `defineVitePlusConfig()` with no `type`:
+<details>
+<summary><b>Library</b> — a TypeScript library, dual ESM + CJS output</summary>
 
 ```ts
 import { defineVitePlusConfig } from 'config-vp';
 
-const config = defineVitePlusConfig();
+const config = defineVitePlusConfig({
+  type: 'lib',
+  config: c => {
+    c.pack = {
+      ...c.pack,
+      entry: ['src/index.ts'],
+      format: ['esm', 'cjs'],
+    };
+  },
+});
 export default config;
 ```
 
-**Vue app** — a Vite-based Vue application, with plugins and a path alias:
+</details>
+
+<details>
+<summary><b>Vue library</b> — <code>type: 'lib:vue'</code> for SFC/template lint rules</summary>
+
+```ts
+import { defineVitePlusConfig } from 'config-vp';
+
+const config = defineVitePlusConfig({
+  type: 'lib:vue',
+  config: c => {
+    c.pack = {
+      ...c.pack,
+      entry: ['src/index.ts'],
+      format: ['esm', 'cjs'],
+    };
+  },
+});
+export default config;
+```
+
+</details>
+
+<details>
+<summary><b>Vue app</b> — a Vite-based Vue application, with plugins and a path alias</summary>
 
 ```ts
 import vue from '@vitejs/plugin-vue';
@@ -113,7 +118,12 @@ const config = defineVitePlusConfig({
 export default config;
 ```
 
-**Nuxt app.** Nuxt doesn't read `vite.config.ts` — its Vite settings live under the `vite` key of `nuxt.config.ts`. Build the config in a small `nuxt.config.vite.ts` and wire it in:
+</details>
+
+<details>
+<summary><b>Nuxt app</b> — Nuxt reads Vite settings from <code>nuxt.config.ts</code>, not <code>vite.config.ts</code></summary>
+
+Build the config in a small `nuxt.config.vite.ts` and wire it in:
 
 ```ts
 // nuxt.config.vite.ts
@@ -138,45 +148,59 @@ export default defineNuxtConfig({ vite });
 
 The `export const vite = …` form is itself a const export, so `vp` discovers any tasks you add in the `config` hook.
 
-**Library** — dual ESM + CJS output:
+</details>
+
+<details>
+<summary><b>Plain package</b> — lint + format + tests only, no build/dev</summary>
+
+For a config or scripts-only package, call `defineVitePlusConfig()` with no `type`:
 
 ```ts
 import { defineVitePlusConfig } from 'config-vp';
 
-const config = defineVitePlusConfig({
-  type: 'lib',
-  config: c => {
-    c.pack = {
-      ...c.pack,
-      entry: ['src/index.ts'],
-      format: ['esm', 'cjs'],
-    };
-  },
-});
+const config = defineVitePlusConfig();
 export default config;
 ```
 
-**Vue library** — same, with `type: 'lib:vue'` for SFC/template lint rules.
+</details>
 
-```ts
-import { defineVitePlusConfig } from 'config-vp';
+> **Already have a `vite.config.ts`?** If you scaffolded with [`create-vue`](https://github.com/vuejs/create-vue) (or any other generator), the file ships with `test`, `build`, and tooling settings baked in. config-vp owns linting, formatting, testing, and building — so it's **safe to delete all of that** and keep only what's genuinely app-specific: your `plugins`, `resolve`/alias, `define`, `server`, and the like. The pattern you picked above is exactly what's left.
 
-const config = defineVitePlusConfig({
-  type: 'lib:vue',
-  config: c => {
-    c.pack = {
-      ...c.pack,
-      entry: ['src/index.ts'],
-      format: ['esm', 'cjs'],
-    };
-  },
-});
-export default config;
+**3. Wire up VSCode** (once per workspace root — see [VSCode setup](#tasks)):
+
+```sh
+vpr setup:vscode
 ```
+
+**4. Run something** (`vpr` is short for `vp run`):
+
+```sh
+vpr check     # lint + format, with autofix
+vpr test      # run tests
+vpr build     # build (vp pack / vite build / nuxt build, per type)
+```
+
+That's it.
+
+## Project types
+
+Set `type` to match what you're building. It drives Vue lint rules, library packaging, and the `build`/`dev`/`release` tasks.
+
+| `type`          | For                                  | `build`         | `dev`             |
+| --------------- | ------------------------------------ | --------------- | ----------------- |
+| `lib`           | A TypeScript library                 | `vp pack`       | `vp pack --watch` |
+| `lib:vue`       | A Vue component library              | `vp pack`       | `vp pack --watch` |
+| `lib:nuxt`      | A Nuxt-targeted library              | `vp pack`       | `vp pack --watch` |
+| `vue`           | A Vue (Vite) application             | `vite build`    | `vite dev`        |
+| `nuxt:spa`      | A Nuxt app, statically generated     | `nuxt generate` | `nuxt dev`        |
+| `nuxt:ssr`      | A Nuxt app, server-side rendered     | `nuxt build`    | `nuxt dev`        |
+| no `type` field | Shared root / non-buildable packages | _none_          | _none_            |
+
+The per-type config patterns live in [Quick start](#quick-start) — expand the one that matches your package.
 
 ## Tasks
 
-Run any task with `vp run <task>`. Tasks are cached and run in dependency order across your workspace.
+Run any task with `vpr <task>` — short for `vp run <task>`. Tasks are cached and run in dependency order across your workspace.
 
 **Always available:**
 
@@ -205,13 +229,19 @@ Run any task with `vp run <task>`. Tasks are cached and run in dependency order 
 | -------------- | ----------------- |
 | `setup:vscode` | `vp-setup-vscode` |
 
+Run it once per workspace root:
+
+```sh
+vpr setup:vscode
+```
+
 `setup:vscode` is added automatically to **workspace roots** (any package with a `pnpm-workspace.yaml` or a `workspaces` field, plus standalone projects). Nested sub-workspaces each get their own. It:
 
 1. Merges oxc settings into `.vscode/settings.json` (preserving your comments).
 2. Adds the `VoidZero.vite-plus-extension-pack` recommendation to `.vscode/extensions.json`.
 3. Installs the extension via the `code` CLI if available.
 
-> For a whole-workspace lint/format, use the built-in `vp check`. To build every package, use `vp run -r build`.
+> For a whole-workspace lint/format, use the built-in `vp check`. To build every package, use `vpr -r build`.
 
 ### Overriding a task with a package.json script
 
@@ -227,7 +257,7 @@ Run any task with `vp run <task>`. Tasks are cached and run in dependency order 
 ```
 
 ```sh
-vp run build   # runs your script, not `vp pack`
+vpr build   # runs your script, not `vp pack`
 ```
 
 This is the simplest way to special-case one task while keeping every other default. (Without it, `vp` errors with _"Task `build` conflicts with a package.json script of the same name"_.) For richer changes — tweaking a task's command, cache behavior, or adding new tasks — use the [`config` hook](#customizing) instead; reach for a script only when you want to shadow a task outright.
@@ -371,12 +401,12 @@ The package exports a single function, `defineVitePlusConfig`, plus the types `C
 
 ## Troubleshooting
 
-### `vp run <task>` says "Task not found" (but `vp pack` works)
+### `vpr <task>` says "Task not found" (but `vp pack` works)
 
 Your config almost certainly uses an inline default export. `vp` discovers tasks by statically reading the default export, and a direct call expression hides them. Use the `const` form:
 
 ```ts
-// ❌ tasks are invisible to `vp run`
+// ❌ tasks are invisible to `vpr`
 export default defineVitePlusConfig({ type: 'lib' });
 
 // ✅ assign, then export

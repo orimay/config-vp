@@ -1,27 +1,28 @@
 import type { OxlintConfig } from 'oxlint';
+import { warnCosmetic } from './warn-cosmetic';
 
 export const vueLint: OxlintConfig = {
   plugins: ['vue'],
   overrides: [
     {
       files: ['**/*.vue'],
-      rules: {
+      rules: warnCosmetic({
         '@stylistic/no-multiple-empty-lines': ['error', { max: 1, maxBOF: 1, maxEOF: 0 }],
-      },
+      }),
     },
     {
       // tsgo can't resolve .vue component prop types — these are false positives in stories
       files: ['**/*.stories.ts', '**/*.stories.tsx'],
-      rules: {
+      rules: warnCosmetic({
         '@typescript-eslint/no-unsafe-assignment': 'off',
         '@typescript-eslint/no-unsafe-argument': 'off',
         '@typescript-eslint/no-unsafe-call': 'off',
         '@typescript-eslint/no-unsafe-member-access': 'off',
         '@typescript-eslint/no-unsafe-return': 'off',
-      },
+      }),
     },
   ],
-  rules: {
+  rules: warnCosmetic({
     'vue/define-emits-declaration': ['error', 'type-based'],
     'vue/define-props-declaration': ['error', 'type-based'],
     'vue/define-props-destructuring': 'allow',
@@ -36,5 +37,5 @@ export const vueLint: OxlintConfig = {
     'vue/require-typed-ref': 'error',
     'vue/valid-define-emits': 'error',
     'vue/valid-define-props': 'error',
-  },
+  }),
 } satisfies OxlintConfig;

@@ -2,6 +2,7 @@ import type { OxlintConfig } from 'oxlint';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { ignorePatterns } from './ignore';
+import { warnCosmetic } from './warn-cosmetic';
 
 const require = createRequire(import.meta.url);
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
@@ -34,7 +35,7 @@ export const lint: OxlintConfig = {
     denyWarnings: true,
     maxWarnings: 0,
   },
-  rules: {
+  rules: warnCosmetic({
     'constructor-super': 'error',
     'for-direction': 'error',
     'no-async-promise-executor': 'error',
@@ -315,7 +316,7 @@ export const lint: OxlintConfig = {
     'perfectionist/sort-maps': ['error', { type: 'natural', order: 'asc' }],
     '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'separate-type-imports' }],
     'prefer-const': ['error', { destructuring: 'all', ignoreReadBeforeAssign: false }],
-  },
+  }),
   overrides: [
     {
       files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts'],

@@ -1,6 +1,7 @@
 import type { UserConfig } from 'vite-plus';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 interface RunOptions {
   lib?: boolean;
@@ -22,18 +23,45 @@ function hasWorkspaceMarker(dir: string): boolean {
 }
 
 /**
+ * The filesystem path of a V8 stack frame, or undefined if the frame has none.
+ * Handles both `at fn (LOC)` and `at LOC` forms, strips the trailing `:line:col`,
+ * and resolves `file://` URLs (Windows ESM frames) to native paths. Ignores
+ * non-file frames like `node:internal/...`.
+ */
+function stackFramePath(line: string): string | undefined {
+  const paren = /\((.+)\)\s*$/.exec(line);
+  let loc = (paren ? paren[1] : line.replace(/^\s*at\s+/, '')).trim();
+  if (!loc) return undefined;
+  loc = loc.replace(/:\d+:\d+$/, '').replace(/:\d+$/, '');
+  if (loc.startsWith('file://')) {
+    try {
+      return fileURLToPath(loc);
+    } catch {
+      return undefined;
+    }
+  }
+  // A bare path: POSIX `/…` or Windows `C:\…` / `C:/…`. Reject `node:…` etc.
+  return /^([A-Za-z]:[/\\]|\/)/.test(loc) ? loc : undefined;
+}
+
+/**
  * Directory of the vite config that called us. process.cwd() is unreliable — vp
  * evaluates every package's config from the invocation cwd — so we recover the
  * caller's location from the stack instead. vp bundles each config to
  * `<pkg>/node_modules/.vite-temp/...`; the package dir is the part before that.
+ * Cross-platform: matches against a `/`-normalized copy but returns a native path.
  */
 function callerPackageDir(): string | undefined {
   const stack = new Error().stack ?? '';
   for (const line of stack.split('\n')) {
-    const temp = line.match(/(\/.+?)\/node_modules\/\.vite-temp\//);
-    if (temp) return temp[1];
-    const direct = line.match(/(\/.+?)\/[^/]*\.config\.[^/\s:)]+/);
-    if (direct && !direct[1].includes('/node_modules/')) return direct[1];
+    const filePath = stackFramePath(line);
+    if (!filePath) continue;
+    const norm = filePath.replace(/\\/g, '/'); // backslashes align 1:1 with the original
+    const tempIdx = norm.indexOf('/node_modules/.vite-temp/');
+    if (tempIdx !== -1) return filePath.slice(0, tempIdx);
+    if (/\/[^/]*\.config\.[^/]*$/.test(norm) && !norm.includes('/node_modules/')) {
+      return dirname(filePath);
+    }
   }
   return undefined;
 }

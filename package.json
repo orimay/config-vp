@@ -4,6 +4,8 @@
   "description": "Shared vite-plus configuration — opinionated defaults for linting, formatting, task running, staged checks, and VSCode setup. Optional Vue and pack layers with deep-merge overrides.",
   "keywords": [
     "config",
+    "dev",
+    "development",
     "eslint",
     "formatter",
     "linter",
@@ -52,9 +54,9 @@
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
-    "oxfmt": "^0.53.0",
+    "oxfmt": "^0.54.0",
     "oxlint": "^1.68.0",
-    "typescript": "^6.0.2"
+    "typescript": "^6.0.3"
   },
   "peerDependencies": {
     "vite-plus": ">=0.1.24"

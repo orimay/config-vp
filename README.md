@@ -238,8 +238,9 @@ vpr setup:vscode
 `setup:vscode` is added automatically to **workspace roots** (any package with a `pnpm-workspace.yaml` or a `workspaces` field, plus standalone projects). Nested sub-workspaces each get their own. It:
 
 1. Merges oxc settings into `.vscode/settings.json` (preserving your comments).
-2. Adds the `VoidZero.vite-plus-extension-pack` recommendation to `.vscode/extensions.json`.
-3. Installs the extension via the `code` CLI if available.
+2. Interactively offers a couple of optional color tweaks — blue git decorations (so modified files don't read as warnings) and a transparent `editorWarning` (to hide the auto-fixable lint warnings) — and merges the ones you pick into `workbench.colorCustomizations`. It only asks about a tweak you haven't already set, skips the prompts entirely when not run in a terminal, and never touches your other color customizations.
+3. Adds the `VoidZero.vite-plus-extension-pack` recommendation to `.vscode/extensions.json`.
+4. Installs the extension via the `code` CLI if available.
 
 > For a whole-workspace lint/format, use the built-in `vp check`. To build every package, use `vpr -r build`.
 

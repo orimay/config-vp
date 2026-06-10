@@ -48,6 +48,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@clack/prompts": "^1.5.1",
     "@stylistic/eslint-plugin": "^5.10.0",
     "eslint-plugin-perfectionist": "^5.9.0",
     "jsonc-parser": "^3.3.1"

@@ -10,7 +10,7 @@ const config = defineVitePlusConfig({
       'vp test --run --passWithNoTests',
       'vp pack',
       '{ [ "$(jj log -r @ --no-graph --color never -T empty)" = "true" ] || jj new; }',
-      'vpx bumpp',
+      '{ vpx bumpp || true; }', // bumpp's git step fails under jj; the version bump itself still lands. Grouped so only bumpp's failure is ignored, not the earlier && steps.
       'jj bookmark move main --to @-',
       'npm login',
       'pnpm publish --no-git-checks',

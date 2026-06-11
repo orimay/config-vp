@@ -179,9 +179,24 @@ if (!recs.includes(EXTENSION_ID)) {
   console.log(`${EXTENSION_ID} already in extensions.json recommendations.`);
 }
 
-// 5. Install extension if `code` CLI is available
+// 5. Install the extension via the `code` CLI — but only if it isn't already installed.
+// Re-running `code --install-extension` can pop open a new editor window (notably on
+// Windows); skipping when present avoids that, and `--reuse-window` keeps any unavoidable
+// launch in the current window rather than a new one.
 try {
-  execSync(`code --install-extension ${EXTENSION_ID} --force`, { stdio: 'inherit' });
+  const installed = execSync('code --list-extensions', {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
+    .split('\n')
+    .map(line => line.trim().toLowerCase());
+  if (installed.includes(EXTENSION_ID.toLowerCase())) {
+    console.log(`${EXTENSION_ID} already installed.`);
+  } else {
+    execSync(`code --reuse-window --install-extension ${EXTENSION_ID} --force`, {
+      stdio: 'inherit',
+    });
+  }
 } catch {
   console.log(`Could not install extension automatically. Install it manually: ${EXTENSION_ID}`);
 }

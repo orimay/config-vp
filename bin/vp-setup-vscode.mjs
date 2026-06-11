@@ -180,11 +180,11 @@ if (!recs.includes(EXTENSION_ID)) {
 }
 
 // 5. Install the extension via the `code` CLI — but only if it isn't already installed.
-// Re-running `code --install-extension` can pop open a new editor window (notably on
+// Re-running `code --reuse-window --install-extension` can pop open a new editor window (notably on
 // Windows); skipping when present avoids that, and `--reuse-window` keeps any unavoidable
 // launch in the current window rather than a new one.
 try {
-  const installed = execSync('code --list-extensions', {
+  const installed = execSync('code --reuse-window --list-extensions', {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   })

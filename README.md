@@ -43,7 +43,7 @@ vp --version
 **1. Add the config to your package:**
 
 ```sh
-vp i -D config-vp@^1.2.6
+vp i -D config-vp@^1.2.7
 ```
 
 This also pulls in everything the config needs (`oxlint`, `oxfmt`, and the lint plugins). If a compatible `vite-plus` is already in your workspace, that one is reused.

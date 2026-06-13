@@ -43,7 +43,7 @@ vp --version
 **1. Add the config to your package:**
 
 ```sh
-vp i -D config-vp@^1.2.7
+vp i -D config-vp@^1.2.8
 ```
 
 This also pulls in everything the config needs (`oxlint`, `oxfmt`, and the lint plugins). If a compatible `vite-plus` is already in your workspace, that one is reused.
@@ -109,6 +109,16 @@ const config = defineVitePlusConfig({
   type: 'vue',
   config: c => ({
     ...c,
+    // loosen a few rules for app code — see Customizing → Disabling or tweaking lint rules
+    lint: {
+      ...c.lint,
+      rules: {
+        ...c.lint.rules,
+        'typescript/consistent-type-definitions': 'off',
+        'typescript/no-unsafe-assignment': 'off',
+        'typescript/no-unsafe-return': 'off',
+      },
+    },
     plugins: [vue(), vueDevTools()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
@@ -235,12 +245,14 @@ Run it once per workspace root:
 vpr setup:vscode
 ```
 
-`setup:vscode` is added automatically to **workspace roots** (any package with a `pnpm-workspace.yaml` or a `workspaces` field, plus standalone projects). Nested sub-workspaces each get their own. It:
+`setup:vscode` is added automatically to **workspace roots** (any package with a `pnpm-workspace.yaml` or a `workspaces` field, plus standalone projects). Nested sub-workspaces each get their own. It opens an **interactive checklist** — everything is on by default; toggle with space, confirm with enter — and applies what you keep:
 
-1. Merges oxc settings into `.vscode/settings.json` (preserving your comments).
-2. Interactively offers a couple of optional color tweaks — blue git decorations (so modified files don't read as warnings) and a transparent `editorWarning` (to hide the auto-fixable lint warnings) — and merges the ones you pick into `workbench.colorCustomizations`. It only asks about a tweak you haven't already set, skips the prompts entirely when not run in a terminal, and never touches your other color customizations.
-3. Adds the `VoidZero.vite-plus-extension-pack` recommendation to `.vscode/extensions.json`.
-4. Installs the extension via the `code` CLI if available.
+1. **oxc editor settings** — format-on-save and fix-all in `.vscode/settings.json`.
+2. **vite-plus extension** — adds the `VoidZero.vite-plus-extension-pack` recommendation to `.vscode/extensions.json` and installs it via the `code` CLI when available.
+3. **Blue git decorations** — tints modified files so they don't read as warnings.
+4. **Hide warning highlights** — a transparent `editorWarning` that hides the auto-fixable lint warnings.
+
+Comments and settings you've already customized are preserved. With no terminal attached (e.g. CI) it applies everything non-interactively.
 
 > For a whole-workspace lint/format, use the built-in `vp check`. To build every package, use `vpr -r build`.
 
@@ -315,6 +327,31 @@ defineVitePlusConfig({
 ```
 
 A returned value wins; if you return nothing, the mutated argument is used. Don't do both.
+
+### Disabling or tweaking lint rules
+
+Every rule lives in `c.lint.rules`. Set one to `'off'` to disable it, or reassign it to change its severity/options — spread `...c.lint.rules` first so the rest of the ruleset stays intact:
+
+```ts
+const config = defineVitePlusConfig({
+  type: 'vue',
+  config: c => ({
+    ...c,
+    lint: {
+      ...c.lint,
+      rules: {
+        ...c.lint.rules,
+        'typescript/no-unsafe-assignment': 'off',
+        'typescript/consistent-type-definitions': 'off',
+        'no-console': 'warn',
+      },
+    },
+  }),
+});
+export default config;
+```
+
+The rule name is exactly what the editor (or `vpr check`) prints in the diagnostic — e.g. `oxc(typescript/no-unsafe-assignment)` → `'typescript/no-unsafe-assignment'`. Mutating in place works too: `c.lint.rules['typescript/no-unsafe-assignment'] = 'off'`.
 
 ### Your existing Vite config goes here
 
